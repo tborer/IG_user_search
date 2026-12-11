@@ -1,0 +1,38 @@
+{
+  "name": "ig-user-search",
+  "version": "1.0.0",
+  "description": "Personal Instagram lead finder and tracker using official Meta APIs and Brave Search",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "db:migrate": "node scripts/migrate.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tborer/ig_user_search.git"
+  },
+  "author": "",
+  "bugs": {
+    "url": "https://github.com/tborer/ig_user_search/issues"
+  },
+  "homepage": "https://github.com/tborer/ig_user_search#readme",
+  "dependencies": {
+    "jose": "^6.3.1",
+    "next": "^16.5.1",
+    "postgres": "^4.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.0.2"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  }
+}
