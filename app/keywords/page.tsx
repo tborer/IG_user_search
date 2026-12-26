@@ -1,6 +1,6 @@
 import Shell, { Flash } from "@/components/Shell";
 import { addKeywords, deleteKeyword, runWebSearch, toggleKeyword, updateKeyword } from "../actions";
-import { braveEnabled, buildWebQuery } from "@/lib/brave";
+import { buildWebQuery, webSearchEnabled } from "@/lib/search";
 import { keywordStats, navCounts } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +12,7 @@ function fmtDate(d: Date | null) {
 export default async function KeywordsPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
   const { ok, err } = await searchParams;
   const [keywords, counts] = await Promise.all([keywordStats(), navCounts()]);
-  const web = braveEnabled();
+  const web = webSearchEnabled();
   const enabledWeb = keywords.filter((k) => k.enabled && k.kind !== "hashtag").length;
   const city = process.env.DEFAULT_CITY || "";
 
@@ -30,7 +30,7 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
           </button>
         </form>
       </div>
-      <Flash ok={ok} err={err} info={web ? undefined : "Web search is off. Add BRAVE_API_KEY in your Vercel environment variables to turn it on."} />
+      <Flash ok={ok} err={err} info={web ? undefined : "Web search is off. Add SERP_API_KEY in your Vercel environment variables to turn it on."} />
 
       <section className="panel">
         <h2>Add terms</h2>
@@ -125,9 +125,10 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
                         <form action={runWebSearch} className="inline">
                           <input type="hidden" name="id" value={k.id} />
                           <select name="pages" defaultValue="1" aria-label="Result pages" style={{ width: "auto", padding: "3px 6px" }}>
-                            <option value="1">20 results</option>
-                            <option value="2">40 results</option>
-                            <option value="3">60 results</option>
+                            <option value="1">10 results</option>
+                            <option value="2">20 results</option>
+                            <option value="3">30 results</option>
+                            <option value="5">50 results</option>
                           </select>
                           <button type="submit" className="small" disabled={!web}>Search</button>
                         </form>
@@ -151,7 +152,7 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
           </table>
         </div>
         <p className="small muted" style={{ marginTop: 12 }}>
-          Each search page is one Brave request. Search finds matching Instagram profiles, and posts when the result names who posted. Results vary by term.
+          Every 10 results use one search from your SerpApi plan, and &quot;Run all&quot; uses one per term. Search finds matching Instagram profiles, and posts when the result names who posted. Results vary by term.
           Instagram&apos;s API doesn&apos;t report hashtag post counts; record what you see in the Instagram app.
         </p>
       </section>

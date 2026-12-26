@@ -39,7 +39,7 @@ export async function keywordStats(): Promise<KeywordStats[]> {
 }
 
 export async function usageThisMonth() {
-  const [u] = await db()<{ brave_queries: number; graph_calls: number }[]>`
-    SELECT brave_queries, graph_calls FROM usage WHERE month = ${currentMonth()}`;
-  return { brave: u?.brave_queries ?? 0, graph: u?.graph_calls ?? 0 };
+  const [u] = await db()<{ web_searches: number; graph_calls: number }[]>`
+    SELECT web_searches, graph_calls FROM usage WHERE month = ${currentMonth()}`;
+  return { web: u?.web_searches ?? 0, graph: u?.graph_calls ?? 0 };
 }

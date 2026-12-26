@@ -81,21 +81,25 @@ const AUTHOR_PATTERNS = [
   /^[\d.,]+[KM]? likes?, [\d.,]+[KM]? comments? - [^"“”]*?\(@([a-z0-9._]+)\) on Instagram\b/i,
 ];
 
+export type SearchResult = { link: string; title?: string; snippet?: string; source?: string };
+
 /**
  * Finds the account behind a search result: from a profile link, or for a post
- * or reel link, from the title or description when they name the author.
+ * or reel link, from the source, title or snippet when they name the author.
  */
-export function usernameFromResult(r: { url: string; title?: string; description?: string }): string | null {
-  const direct = normalizeUsername(r.url);
+export function usernameFromResult(r: SearchResult): string | null {
+  const direct = normalizeUsername(r.link);
   if (direct) return direct;
-  if (!/^https?:\/\/(www\.|m\.)?instagram\.com\/(p|reels?|tv)\/[^/]+/i.test(r.url)) return null;
-  for (const text of [plainText(r.title), plainText(r.description)]) {
+  if (!/^https?:\/\/(www\.|m\.)?instagram\.com\/(p|reels?|tv)\/[^/]+/i.test(r.link)) return null;
+  for (const text of [plainText(r.title), plainText(r.snippet)]) {
     for (const re of AUTHOR_PATTERNS) {
       const username = text.match(re)?.[1]?.toLowerCase();
       if (username && isValidUsername(username)) return username;
     }
   }
-  return null;
+  // Google labels these results "Instagram · username".
+  const source = plainText(r.source).match(/^Instagram\s*·\s*@?([a-z0-9._]+)$/i)?.[1]?.toLowerCase();
+  return source && isValidUsername(source) ? source : null;
 }
 
 /** Pulls a display name out of a search result title like "Jane Doe (@jane) • Instagram photos and videos". */

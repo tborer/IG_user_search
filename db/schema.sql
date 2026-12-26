@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS keywords (
   kind               TEXT NOT NULL DEFAULT 'both'   -- 'hashtag' | 'web' | 'both'
                        CHECK (kind IN ('hashtag', 'web', 'both')),
   city               TEXT,                          -- added to web queries when web_query is empty
-  web_query          TEXT,                          -- full query override sent to Brave
+  web_query          TEXT,                          -- full query override for the web search
   enabled            BOOLEAN NOT NULL DEFAULT TRUE,
   post_count         INTEGER,                       -- recorded by hand from the Instagram app
   post_count_checked DATE,
@@ -78,9 +78,12 @@ INSERT INTO settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
 -- API usage per calendar month (YYYY-MM).
 CREATE TABLE IF NOT EXISTS usage (
   month         TEXT PRIMARY KEY,
-  brave_queries INTEGER NOT NULL DEFAULT 0,
+  brave_queries INTEGER NOT NULL DEFAULT 0,         -- no longer used
   graph_calls   INTEGER NOT NULL DEFAULT 0
 );
+
+-- Web searches moved from Brave to SerpApi in December 2026.
+ALTER TABLE usage ADD COLUMN IF NOT EXISTS web_searches INTEGER NOT NULL DEFAULT 0;
 
 -- Hashtags searched through the Graph API (Phase 2): 30 unique per rolling 7 days.
 CREATE TABLE IF NOT EXISTS hashtag_usage (

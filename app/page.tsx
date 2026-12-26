@@ -2,8 +2,8 @@ import Link from "next/link";
 import Shell, { Flash } from "@/components/Shell";
 import { checkTags } from "./actions";
 import { db } from "@/lib/db";
-import { braveEnabled } from "@/lib/brave";
-import { BRAVE_MONTHLY_CREDIT_QUERIES, STAGES } from "@/lib/constants";
+import { webSearchEnabled } from "@/lib/search";
+import { WEB_SEARCHES_PER_MONTH, STAGES } from "@/lib/constants";
 import { connectionStatus } from "@/lib/meta";
 import { keywordStats, navCounts, usageThisMonth } from "@/lib/queries";
 
@@ -42,7 +42,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   const byStage = Object.fromEntries(stageRows.map((r) => [r.stage, r.n]));
   const topTerms = keywords.filter((k) => k.found > 0).slice(0, 6);
-  const braveShare = Math.min(100, (usage.brave / BRAVE_MONTHLY_CREDIT_QUERIES) * 100);
+  const searchShare = Math.min(100, (usage.web / WEB_SEARCHES_PER_MONTH) * 100);
 
   return (
     <Shell active="dashboard" counts={counts}>
@@ -126,10 +126,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <section className="panel">
           <h2>API usage this month</h2>
           <p className="small" style={{ marginBottom: 6 }}>
-            Brave searches: <strong>{usage.brave}</strong> of about {BRAVE_MONTHLY_CREDIT_QUERIES} covered by the $5 monthly credit
-            {!braveEnabled() && <span className="pill warn" style={{ marginLeft: 6 }}>off</span>}
+            Web searches: <strong>{usage.web}</strong> of {WEB_SEARCHES_PER_MONTH} on the free SerpApi plan
+            {!webSearchEnabled() && <span className="pill warn" style={{ marginLeft: 6 }}>off</span>}
           </p>
-          <div className="bar" style={{ marginBottom: 14 }}><span style={{ width: `${braveShare}%` }} /></div>
+          <div className="bar" style={{ marginBottom: 14 }}><span style={{ width: `${searchShare}%` }} /></div>
           <p className="small" style={{ marginBottom: 6 }}>Meta Graph API calls: <strong>{usage.graph}</strong></p>
           <p className="small muted">Hashtag search (30 new hashtags a week) arrives in Phase 2, after Meta approves access.</p>
         </section>

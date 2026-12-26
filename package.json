@@ -1,7 +1,7 @@
 {
   "name": "ig-user-search",
   "version": "1.0.0",
-  "description": "Personal Instagram lead finder and tracker using official Meta APIs and Brave Search",
+  "description": "Personal Instagram lead finder and tracker using official Meta APIs and Google search through SerpApi",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
