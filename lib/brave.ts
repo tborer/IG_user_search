@@ -5,13 +5,33 @@ const ENDPOINT = "https://api.search.brave.com/res/v1/web/search";
 const PER_PAGE = 20; // Brave's maximum
 const REQUEST_GAP_MS = 1100; // Some plans allow only 1 request per second.
 
+/** The key without what often gets pasted along with it: spaces, quotes, or "BRAVE_API_KEY=" in front. */
 function apiKey() {
-  // A pasted key can carry a stray space or line break, which fetch rejects in a header.
-  return process.env.BRAVE_API_KEY?.trim() ?? "";
+  return (process.env.BRAVE_API_KEY ?? "")
+    .trim()
+    .replace(/^BRAVE_API_KEY\s*=\s*/i, "")
+    .replace(/^(["'])(.*)\1$/, "$2")
+    .trim();
 }
 
 export function braveEnabled() {
   return Boolean(apiKey());
+}
+
+/** Describes the key this deployment runs with, enough to compare it with the Brave dashboard without showing it. */
+export function braveKeyInfo(): { length: number; ending: string | null; problem: string | null } | null {
+  const key = apiKey();
+  if (!key) return null;
+  return {
+    length: key.length,
+    // A short value is a placeholder or a fragment, so its ending would reveal too much of it.
+    ending: key.length >= 20 ? key.slice(-4) : null,
+    problem: /[^A-Za-z0-9_-]/.test(key)
+      ? "It contains characters a Brave key doesn't normally have, such as spaces, dots or asterisks, so it may be a masked or partial copy."
+      : key.length < 20
+        ? "That is too short for a Brave key, so it may be a placeholder or the key's name."
+        : null,
+  };
 }
 
 export type BraveProfile = { username: string; url: string; displayName: string | null };
@@ -45,15 +65,19 @@ export function profilesFromResults(results: BraveResult[]): BraveProfile[] {
 async function braveError(res: Response): Promise<Error> {
   const body = (await res.json().catch(() => null)) as { error?: { code?: string } } | null;
   const code = body?.error?.code ?? "";
+  const reason = `HTTP ${res.status}${code ? `, ${code}` : ""}`;
   // Brave answers an invalid key with 422, not 401.
-  if (res.status === 401 || res.status === 403 || code.startsWith("SUBSCRIPTION_TOKEN")) {
-    return new Error("Brave rejected the API key. Check BRAVE_API_KEY in Vercel, then redeploy.");
+  if (res.status === 401 || code.startsWith("SUBSCRIPTION_TOKEN")) {
+    return new Error(`Brave doesn't recognize the API key (${reason}). Settings shows which key this deployment is using.`);
+  }
+  if (res.status === 403) {
+    return new Error(`Brave refused this key access to web search (${reason}). Check in the Brave dashboard that the key is set to use the Search plan.`);
   }
   if (res.status === 402 || code === "QUOTA_LIMITED" || code === "USAGE_LIMIT_EXCEEDED") {
     return new Error("Your Brave plan's usage limit is reached. Check the limit in the Brave dashboard.");
   }
   if (res.status === 429) return new Error("Brave rate limit reached. Wait a minute and try again.");
-  return new Error(`Brave search failed (HTTP ${res.status}${code ? `, ${code}` : ""}).`);
+  return new Error(`Brave search failed (${reason}).`);
 }
 
 let lastRequestAt = 0;
