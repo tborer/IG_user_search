@@ -36,3 +36,6 @@ export function reasonLabel(id: string | null) {
 /** Brave's $5 monthly credit covers roughly this many searches. */
 export const BRAVE_MONTHLY_CREDIT_QUERIES = 1000;
 export const HASHTAG_WEEKLY_LIMIT = 30;
+
+/** Vercel rejects request bodies over 4.5 MB, so uploads stop a little below that. */
+export const CSV_MAX_BYTES = 4_000_000;

@@ -15,7 +15,7 @@ It never asks for your Instagram password, never loads or scrapes instagram.com,
 | --- | --- |
 | Dashboard | New leads to review, pipeline counts, best terms, results by source, API usage. Button to pull posts that tag your account. |
 | Review | Goes through New leads one at a time. Keys: **Q** qualified, **X** not a fit, **U** appears under 18, **S** skip, **O** open profile. |
-| Leads | Board (drag between stages) and table (filter, sort). Add usernames by hand, import CSV, export CSV, check profile data. |
+| Leads | Board (drag between stages) and table (filter, sort). Add usernames by hand, import CSV, export CSV (re-importing an export restores your leads, but not their history), check profile data. |
 | Lead page | Stage, close reason, tags, notes, profile data, full history. |
 | Keywords | The keyword library: add terms, record post counts, run web searches per term or all at once, see found/qualified/replied per term. |
 | Settings | Connect or disconnect Instagram, test the connection, Brave status and usage. |
