@@ -197,9 +197,10 @@ export type ProfileData = {
 };
 
 /**
- * Looks up a professional account's public profile. Returns null when the
- * account is personal, private, age-gated or doesn't exist; Meta returns an
- * error for all of those.
+ * Looks up a professional account's public profile. Returns null only when Meta
+ * says the username can't be found (error 110), which is its answer for
+ * accounts that aren't professional. Every other failure (missing permission,
+ * rate limit, outage) throws, so it's never mistaken for a personal account.
  */
 export async function businessDiscovery(conn: Connection, username: string): Promise<ProfileData | null> {
   try {
@@ -209,8 +210,8 @@ export async function businessDiscovery(conn: Connection, username: string): Pro
     });
     return res.business_discovery ?? null;
   } catch (err) {
-    if (err instanceof MetaError && (err.authProblem || [4, 17, 32, 613].includes(err.code ?? 0))) throw err;
-    return null;
+    if (err instanceof MetaError && err.code === 110) return null;
+    throw err;
   }
 }
 

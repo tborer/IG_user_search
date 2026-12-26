@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Board from "@/components/Board";
+import CsvFileInput from "@/components/CsvFileInput";
 import Shell, { Flash } from "@/components/Shell";
 import { addManual, enrichAllPending, importCsv } from "../actions";
 import { db } from "@/lib/db";
@@ -191,7 +192,8 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
           <form action={importCsv}>
             <div className="field">
               <label htmlFor="file">A CSV with a &quot;username&quot; column (or usernames in the first column)</label>
-              <input id="file" name="file" type="file" accept=".csv,text/csv" required />
+              <CsvFileInput id="file" name="file" />
+              <p className="small muted">4 MB max. A file from Export CSV restores stages, notes, tags and do-not-contact marks. Leads already in your list keep their current details.</p>
             </div>
             <button type="submit">Import</button>
           </form>

@@ -5,8 +5,9 @@ import { redirect } from "next/navigation";
 import { requireAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { braveEnabled, buildWebQuery, searchProfiles } from "@/lib/brave";
-import { CLOSE_REASON_IDS, PERMANENT_REASONS, STAGE_IDS, stageLabel, reasonLabel } from "@/lib/constants";
-import { parseCsvUsernames, parseUsernameList } from "@/lib/instagram";
+import { CLOSE_REASON_IDS, CSV_MAX_BYTES, PERMANENT_REASONS, STAGE_IDS, stageLabel, reasonLabel } from "@/lib/constants";
+import { importLeads, parseLeadCsv } from "@/lib/csv";
+import { parseUsernameList } from "@/lib/instagram";
 import { addLead, emptySummary, logActivity, parseTags, tally, type AddSummary } from "@/lib/leads";
 import { businessDiscovery, disconnect, getConnection, MetaError, taggedMedia, type Connection } from "@/lib/meta";
 
@@ -60,17 +61,34 @@ async function enrichOne(conn: Connection, leadId: number, username: string) {
   return false;
 }
 
-/** Enriches leads that have never been looked up, a few at a time. */
-async function enrichPending(ids: number[], conn: Connection) {
-  if (!ids.length) return 0;
+type EnrichSummary = { professional: number; personal: number; failed: number; error: string };
+
+/**
+ * Enriches leads that have never been looked up, a few at a time. A failed
+ * lookup leaves its lead unchecked so it can be retried. Stops after a batch
+ * in which every lookup failed, since the cause is then unlikely to be the leads.
+ */
+async function enrichPending(ids: number[], conn: Connection): Promise<EnrichSummary> {
+  const summary: EnrichSummary = { professional: 0, personal: 0, failed: 0, error: "" };
+  if (!ids.length) return summary;
   const rows = await db()<{ id: number; username: string }[]>`
     SELECT id, username FROM leads WHERE id IN ${db()(ids)} AND enriched_at IS NULL LIMIT 25`;
-  let pro = 0;
   for (let i = 0; i < rows.length; i += 5) {
-    const results = await Promise.all(rows.slice(i, i + 5).map((r) => enrichOne(conn, r.id, r.username)));
-    pro += results.filter(Boolean).length;
+    const results = await Promise.allSettled(rows.slice(i, i + 5).map((r) => enrichOne(conn, r.id, r.username)));
+    for (const r of results) {
+      if (r.status === "rejected") {
+        summary.failed++;
+        summary.error ||= errorText(r.reason);
+      } else if (r.value) summary.professional++;
+      else summary.personal++;
+    }
+    if (results.every((r) => r.status === "rejected")) break;
   }
-  return pro;
+  return summary;
+}
+
+function enrichProblem(s: EnrichSummary) {
+  return s.failed ? ` Profile lookup failed for ${s.failed}, left unchecked: ${s.error}` : "";
 }
 
 async function tryConnection(): Promise<Connection | null> {
@@ -188,12 +206,8 @@ export async function runWebSearch(fd: FormData) {
   let enrichNote = "";
   const conn = await tryConnection();
   if (conn && newIds.length) {
-    try {
-      const pro = await enrichPending(newIds, conn);
-      enrichNote = ` ${pro} professional account${pro === 1 ? "" : "s"} enriched.`;
-    } catch (err) {
-      enrichNote = ` Enrichment paused: ${errorText(err)}`;
-    }
+    const e = await enrichPending(newIds, conn);
+    enrichNote = ` ${e.professional} professional account${e.professional === 1 ? "" : "s"} enriched.${enrichProblem(e)}`;
   }
 
   revalidatePath("/", "layout");
@@ -220,8 +234,8 @@ export async function checkTags() {
       tally(summary, result);
       if (result === "added" && id) newIds.push(id);
     }
-    await enrichPending(newIds, conn);
-    msg = `Checked ${media.length} posts that tag you: ${describe(summary)}.`;
+    const enriched = await enrichPending(newIds, conn);
+    msg = `Checked ${media.length} posts that tag you: ${describe(summary)}.${enrichProblem(enriched)}`;
   } catch (e) {
     err = errorText(e);
   }
@@ -243,19 +257,20 @@ export async function addManual(fd: FormData) {
     if (result === "added" && id) newIds.push(id);
   }
   const conn = await tryConnection();
-  if (conn) await enrichPending(newIds, conn).catch(() => 0);
+  const enrichNote = conn ? enrichProblem(await enrichPending(newIds, conn)) : "";
   revalidatePath("/", "layout");
-  back("/leads", usernames.length ? { ok: `Added by hand: ${describe(summary)}.` } : { err: "No valid usernames found." });
+  back("/leads", usernames.length ? { ok: `Added by hand: ${describe(summary)}.${enrichNote}` } : { err: "No valid usernames found." });
 }
 
 export async function importCsv(fd: FormData) {
   await requireAuth();
   const file = fd.get("file");
   if (!(file instanceof File) || file.size === 0) back("/leads", { err: "Choose a CSV file first." });
-  if ((file as File).size > 2_000_000) back("/leads", { err: "That file is too large (2 MB max)." });
-  const usernames = parseCsvUsernames(await (file as File).text()).slice(0, 5000);
-  const summary = emptySummary();
-  for (const u of usernames) tally(summary, (await addLead({ username: u, source: "csv import" })).result);
+  if ((file as File).size > CSV_MAX_BYTES) back("/leads", { err: "That file is too large (4 MB max)." });
+  const { leads, invalid } = parseLeadCsv(await (file as File).text());
+  if (!leads.length) back("/leads", { err: "No valid usernames found in that file." });
+  const summary = await importLeads(leads);
+  summary.invalid = invalid;
   revalidatePath("/", "layout");
   back("/leads", { ok: `CSV import: ${describe(summary)}.` });
 }
@@ -347,8 +362,10 @@ export async function enrichAllPending() {
     if (!conn) throw new Error("Connect Instagram in Settings first.");
     const rows = await db()<{ id: number }[]>`
       SELECT id FROM leads WHERE enriched_at IS NULL AND NOT do_not_contact ORDER BY created_at DESC LIMIT 25`;
-    const pro = await enrichPending(rows.map((r) => r.id), conn);
-    params = { ok: `Checked ${rows.length} leads: ${pro} professional, ${rows.length - pro} personal.` };
+    const e = await enrichPending(rows.map((r) => r.id), conn);
+    const checked = e.professional + e.personal;
+    const msg = `Checked ${checked} leads: ${e.professional} professional, ${e.personal} personal.${enrichProblem(e)}`;
+    params = e.failed ? { err: msg } : { ok: msg };
   } catch (err) {
     params = { err: errorText(err) };
   }

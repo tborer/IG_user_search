@@ -71,43 +71,6 @@ export function parseUsernameList(text: string): string[] {
   return [...out];
 }
 
-/** Parses a CSV export (or any CSV with a "username" column). Falls back to the first column. */
-export function parseCsvUsernames(csv: string): string[] {
-  const lines = csv.split(/\r?\n/).filter((l) => l.trim());
-  if (!lines.length) return [];
-  const header = splitCsvLine(lines[0]).map((h) => h.trim().toLowerCase());
-  let col = header.indexOf("username");
-  let start = 1;
-  if (col === -1) {
-    col = 0;
-    start = normalizeUsername(header[0] ?? "") ? 0 : 1;
-  }
-  const out = new Set<string>();
-  for (const line of lines.slice(start)) {
-    const u = normalizeUsername(splitCsvLine(line)[col] ?? "");
-    if (u) out.add(u);
-  }
-  return [...out];
-}
-
-export function splitCsvLine(line: string): string[] {
-  const cells: string[] = [];
-  let cur = "";
-  let quoted = false;
-  for (let i = 0; i < line.length; i++) {
-    const c = line[i];
-    if (quoted) {
-      if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; }
-      else if (c === '"') quoted = false;
-      else cur += c;
-    } else if (c === '"') quoted = true;
-    else if (c === ",") { cells.push(cur); cur = ""; }
-    else cur += c;
-  }
-  cells.push(cur);
-  return cells;
-}
-
 export function csvCell(v: unknown): string {
   const s = v === null || v === undefined ? "" : Array.isArray(v) ? v.join("; ") : String(v);
   // Guard against spreadsheet formula injection.

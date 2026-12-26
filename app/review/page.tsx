@@ -20,6 +20,7 @@ export default async function ReviewPage() {
         </div>
       </div>
       <Review
+        total={counts.review}
         leads={leads.map((l) => ({
           id: l.id,
           username: l.username,

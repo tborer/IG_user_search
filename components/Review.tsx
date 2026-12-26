@@ -18,8 +18,18 @@ type Decision = "qualify" | "not_a_fit" | "under_18" | "skip";
 
 const profile = (u: string) => `https://www.instagram.com/${encodeURIComponent(u)}/`;
 
-export default function Review({ leads }: { leads: Item[] }) {
-  const [queue, setQueue] = useState(leads);
+/**
+ * `leads` is the oldest slice of what's left to review. Every decision
+ * refreshes it from the server, which brings in the next leads, so the queue is
+ * derived from it: leads not seen yet first, then skipped ones in order.
+ */
+export default function Review({ leads, total }: { leads: Item[]; total: number }) {
+  const [decided, setDecided] = useState<number[]>([]);
+  const [skipped, setSkipped] = useState<number[]>([]);
+  const open = leads.filter((l) => !decided.includes(l.id));
+  const queue = open
+    .filter((l) => !skipped.includes(l.id))
+    .concat(skipped.flatMap((id) => open.find((l) => l.id === id) ?? []));
   const [done, setDone] = useState({ qualified: 0, closed: 0, skipped: 0 });
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -30,7 +40,7 @@ export default function Review({ leads }: { leads: Item[] }) {
       if (!current || pending) return;
       setError(null);
       if (d === "skip") {
-        setQueue((q) => [...q.slice(1), q[0]]);
+        setSkipped((s) => [...s.filter((id) => id !== current.id), current.id]);
         setDone((s) => ({ ...s, skipped: s.skipped + 1 }));
         return;
       }
@@ -38,7 +48,7 @@ export default function Review({ leads }: { leads: Item[] }) {
         try {
           if (d === "qualify") await moveStage(current.id, "qualified");
           else await moveStage(current.id, "closed", d);
-          setQueue((q) => q.slice(1));
+          setDecided((ids) => [...ids, current.id]);
           setDone((s) => (d === "qualify" ? { ...s, qualified: s.qualified + 1 } : { ...s, closed: s.closed + 1 }));
         } catch (e) {
           setError(e instanceof Error ? e.message : "Couldn't save that decision.");
@@ -79,7 +89,7 @@ export default function Review({ leads }: { leads: Item[] }) {
     <div className="review">
       {error && <div className="flash err">{error}</div>}
       <div className="panel">
-        <p className="small muted">{queue.length} left · {summary}</p>
+        <p className="small muted">{Math.max(total, queue.length)} left · {summary}</p>
         <div className="who">@{current.username}</div>
         {current.display_name && <p className="muted">{current.display_name}</p>}
         <p className="small">
