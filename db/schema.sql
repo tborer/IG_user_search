@@ -88,8 +88,10 @@ CREATE TABLE IF NOT EXISTS hashtag_usage (
   first_used_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Starter keyword library (December 2026). Existing terms are left alone.
-INSERT INTO keywords (term, kind, city, web_query, notes) VALUES
+-- Starter keyword library (December 2026). Only loaded into an empty library, so
+-- terms you remove don't come back when this runs again.
+INSERT INTO keywords (term, kind, city, web_query, notes)
+SELECT * FROM (VALUES
   ('omahamoms',            'both', 'Omaha', 'site:instagram.com omaha moms',                 'Strong fit for the 18 to 45 audience'),
   ('omahasingles',         'both', 'Omaha', 'site:instagram.com omaha singles',              ''),
   ('dundeeomaha',          'both', 'Omaha', 'site:instagram.com dundee omaha',               'Neighborhood'),
@@ -100,4 +102,5 @@ INSERT INTO keywords (term, kind, city, web_query, notes) VALUES
   ('creightonuniversity',  'both', 'Omaha', 'site:instagram.com creighton omaha',            'Students. Review ages carefully.'),
   ('omavs',                'both', 'Omaha', 'site:instagram.com omavs',                      'UNO athletics. Review ages carefully.'),
   ('fitness',              'web',  'Omaha', 'site:instagram.com omaha fitness',              'Web only: #fitness is global')
-ON CONFLICT (term) DO NOTHING;
+) AS starter (term, kind, city, web_query, notes)
+WHERE NOT EXISTS (SELECT 1 FROM keywords);

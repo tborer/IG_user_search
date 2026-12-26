@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "vercel-build": "node scripts/migrate.mjs --deploy && next build",
     "start": "next start",
     "db:migrate": "node scripts/migrate.mjs",
     "typecheck": "tsc --noEmit"

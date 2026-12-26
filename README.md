@@ -50,16 +50,11 @@ Generate each random secret with:
 node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 ```
 
-### 2. Create the database tables
+### 2. Database tables
 
-Run once from your computer, with `DATABASE_URL` copied from Vercel into `.env.local`:
+Every production deployment creates or updates the tables, and loads the starter keyword library if yours is empty. There's nothing to run by hand. Preview deployments skip this step.
 
-```
-npm install
-npm run db:migrate
-```
-
-This creates the tables and loads the starter keyword library. It's safe to run again after updates.
+To do it yourself instead, copy `DATABASE_URL` from Vercel into `.env.local` and run `npm install`, then `npm run db:migrate`.
 
 ### 3. Meta developer app
 
