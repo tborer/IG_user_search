@@ -25,7 +25,8 @@ export function normalizeUsername(input: string): string | null {
   if (/instagram\.com/i.test(s)) {
     try {
       const url = new URL(s.startsWith("http") ? s : `https://${s}`);
-      if (!/(^|\.)instagram\.com$/i.test(url.hostname)) return null;
+      // Other subdomains (help, about, business...) don't host profiles.
+      if (!/^(www\.|m\.)?instagram\.com$/i.test(url.hostname)) return null;
       const first = url.pathname.split("/").filter(Boolean)[0];
       if (!first) return null;
       s = first;
@@ -52,11 +53,54 @@ export function profileUrl(username: string) {
   return `https://www.instagram.com/${encodeURIComponent(username)}/`;
 }
 
+/** Search result text without tags or HTML entities. */
+function plainText(html: string | undefined): string {
+  const named: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+  return (html ?? "")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&(?:#x([0-9a-f]{1,6})|#(\d{1,7})|([a-z]+));/gi, (m, hex, dec, name) => {
+      if (name) return named[name.toLowerCase()] ?? m;
+      const code = hex ? parseInt(hex, 16) : Number(dec);
+      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : m;
+    })
+    .trim();
+}
+
+const MONTH = "(?:January|February|March|April|May|June|July|August|September|October|November|December)";
+
+// Where Instagram names a post's author. Anchored to the start and stopping at
+// quotes, so people mentioned in a caption are never taken for the author.
+const AUTHOR_PATTERNS = [
+  // Jane Doe (@jane) • Instagram photo / Jane Doe (@jane) on Instagram: "caption"
+  /^[^"“”]*?\(@([a-z0-9._]+)\)\s*(?:[•·|]|on Instagram\b|$)/i,
+  // @jane on Instagram: "caption"
+  /^@([a-z0-9._]+)\s+on Instagram\b/i,
+  // 55 likes, 2 comments - jane on January 3, 2026: "caption"
+  new RegExp(`^[\\d.,]+[KM]? likes?, [\\d.,]+[KM]? comments? - @?([a-z0-9._]+) on ${MONTH} \\d`, "i"),
+  // 55 Likes, 2 Comments - Jane Doe (@jane) on Instagram: "caption"
+  /^[\d.,]+[KM]? likes?, [\d.,]+[KM]? comments? - [^"“”]*?\(@([a-z0-9._]+)\) on Instagram\b/i,
+];
+
+/**
+ * Finds the account behind a search result: from a profile link, or for a post
+ * or reel link, from the title or description when they name the author.
+ */
+export function usernameFromResult(r: { url: string; title?: string; description?: string }): string | null {
+  const direct = normalizeUsername(r.url);
+  if (direct) return direct;
+  if (!/^https?:\/\/(www\.|m\.)?instagram\.com\/(p|reels?|tv)\/[^/]+/i.test(r.url)) return null;
+  for (const text of [plainText(r.title), plainText(r.description)]) {
+    for (const re of AUTHOR_PATTERNS) {
+      const username = text.match(re)?.[1]?.toLowerCase();
+      if (username && isValidUsername(username)) return username;
+    }
+  }
+  return null;
+}
+
 /** Pulls a display name out of a search result title like "Jane Doe (@jane) • Instagram photos and videos". */
 export function displayNameFromTitle(title: string | undefined, username: string): string | null {
-  if (!title) return null;
-  const clean = title.replace(/<[^>]+>/g, "");
-  const m = clean.match(/^(.*?)\s*\(@([a-z0-9._]+)\)/i);
+  const m = plainText(title).match(/^(.*?)\s*\(@([a-z0-9._]+)\)/i);
   if (m && m[2].toLowerCase() === username && m[1].trim()) return m[1].trim().slice(0, 120);
   return null;
 }
