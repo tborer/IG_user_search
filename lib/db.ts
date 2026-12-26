@@ -9,7 +9,9 @@ function create() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set. See .env.example.");
   // Small pool: serverless functions each hold their own connections.
-  return postgres(url, { max: 3, idle_timeout: 20, connect_timeout: 15, onnotice: () => {} });
+  // No named prepared statements: Neon's pooler drops the connection when the
+  // driver reuses a name after a failed query.
+  return postgres(url, { max: 3, idle_timeout: 20, connect_timeout: 15, prepare: false, onnotice: () => {} });
 }
 
 /** Shared Postgres client, reused across hot reloads and warm invocations. */
