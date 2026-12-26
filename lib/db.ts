@@ -24,12 +24,12 @@ export function currentMonth() {
   return new Date().toISOString().slice(0, 7);
 }
 
-export async function recordUsage(kind: "brave_queries" | "graph_calls", n = 1) {
+export async function recordUsage(kind: "web_searches" | "graph_calls", n = 1) {
   const sql = db();
   const month = currentMonth();
-  if (kind === "brave_queries") {
-    await sql`INSERT INTO usage (month, brave_queries) VALUES (${month}, ${n})
-              ON CONFLICT (month) DO UPDATE SET brave_queries = usage.brave_queries + ${n}`;
+  if (kind === "web_searches") {
+    await sql`INSERT INTO usage (month, web_searches) VALUES (${month}, ${n})
+              ON CONFLICT (month) DO UPDATE SET web_searches = usage.web_searches + ${n}`;
   } else {
     await sql`INSERT INTO usage (month, graph_calls) VALUES (${month}, ${n})
               ON CONFLICT (month) DO UPDATE SET graph_calls = usage.graph_calls + ${n}`;

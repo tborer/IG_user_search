@@ -5,7 +5,7 @@ A personal tool for finding Instagram usernames of potential local customers and
 It uses only official sources:
 
 - **Meta Graph API** (through Meta's own login) for posts that tag your account and public data on Business and Creator accounts.
-- **Brave Search API** for `site:instagram.com` web searches built from your keyword library.
+- **Google, through SerpApi,** for `site:instagram.com` web searches built from your keyword library.
 
 It never asks for your Instagram password, never loads or scrapes instagram.com, and never sends messages, follows or likes. You do all outreach yourself in Instagram.
 
@@ -18,7 +18,7 @@ It never asks for your Instagram password, never loads or scrapes instagram.com,
 | Leads | Board (drag between stages) and table (filter, sort). Add usernames by hand, import CSV, export CSV (re-importing an export restores your leads, but not their history), check profile data. |
 | Lead page | Stage, close reason, tags, notes, profile data, full history. |
 | Keywords | The keyword library: add terms, record post counts, run web searches per term or all at once, see found/qualified/replied per term. |
-| Settings | Connect or disconnect Instagram, test the connection, Brave status and usage. |
+| Settings | Connect or disconnect Instagram, test the connection, web search status and searches left. |
 
 Leads closed as "Appears under 18" or "Asked not to be contacted" are hidden permanently and can't be added again.
 
@@ -39,7 +39,7 @@ Hashtag search (Phase 2) needs Meta's App Review for Instagram Public Content Ac
 | `TOKEN_ENCRYPTION_KEY` | Another random string, 32+ bytes. Encrypts the stored Meta token. |
 | `APP_URL` | Your app's URL, e.g. `https://your-app.vercel.app` |
 | `META_APP_ID`, `META_APP_SECRET` | From your Meta developer app (step 3). |
-| `BRAVE_API_KEY` | From the Brave Search API dashboard (step 4). Leave blank to keep web search off. |
+| `SERP_API_KEY` | From your SerpApi dashboard (step 4). Leave blank to keep web search off. |
 | `DEFAULT_CITY` | `Omaha` |
 | `META_GRAPH_VERSION` | Optional. Defaults to `v27.0`. |
 | `META_CONFIG_ID` | Optional. A Facebook Login for Business configuration ID, used instead of the scope list. |
@@ -64,13 +64,13 @@ To do it yourself instead, copy `DATABASE_URL` from Vercel into `.env.local` and
 4. Add a privacy policy URL and a data deletion URL in App settings > Basic. Meta requires both for App Review in Phase 2.
 5. In the app, go to **Settings > Connect Instagram**, sign in on Facebook's page, and allow the Page linked to your Instagram account.
 
-### 4. Brave Search API
+### 4. SerpApi
 
-1. Sign up at [api-dashboard.search.brave.com](https://api-dashboard.search.brave.com) and choose the Search plan. Brave includes $5 of credit each month (about 1,000 searches); after that it charges $5 per 1,000. A card is required.
-2. Set a monthly spending limit in the Brave dashboard if you want a hard cap.
-3. Copy the API key into `BRAVE_API_KEY` in Vercel and redeploy.
+1. Sign up at [serpapi.com](https://serpapi.com). The free plan includes 250 searches a month.
+2. Copy the API key from your SerpApi dashboard into `SERP_API_KEY` in Vercel and redeploy.
+3. Open Settings in the app. It checks the key and shows how many searches are left, without using one.
 
-Each search page (20 results) is one Brave request. "Run all enabled web terms" uses one request per enabled term.
+Google returns 10 results per page, and each page uses one search. "Run all enabled web terms" uses one search per enabled term.
 
 ## Local development
 

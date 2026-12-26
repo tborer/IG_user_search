@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { braveEnabled, buildWebQuery, searchProfiles } from "@/lib/brave";
+import { buildWebQuery, MAX_PAGES, searchProfiles, webSearchEnabled } from "@/lib/search";
 import { CLOSE_REASON_IDS, CSV_MAX_BYTES, PERMANENT_REASONS, STAGE_IDS, stageLabel, reasonLabel } from "@/lib/constants";
 import { importLeads, parseLeadCsv } from "@/lib/csv";
 import { parseUsernameList } from "@/lib/instagram";
@@ -184,12 +184,12 @@ async function runOne(k: KeywordRow, pages: number, summary: AddSummary, newIds:
   await db()`UPDATE keywords SET last_run_at = now() WHERE id = ${k.id}`;
 }
 
-/** Runs one keyword (or every enabled web keyword) through Brave. */
+/** Runs one keyword (or every enabled web keyword) through Google. */
 export async function runWebSearch(fd: FormData) {
   await requireAuth();
-  if (!braveEnabled()) back("/keywords", { err: "Web search is off. Add BRAVE_API_KEY in Vercel to turn it on." });
+  if (!webSearchEnabled()) back("/keywords", { err: "Web search is off. Add SERP_API_KEY in Vercel to turn it on." });
   const id = int(fd, "id");
-  const pages = Math.min(Math.max(int(fd, "pages") ?? 1, 1), 3);
+  const pages = Math.min(Math.max(int(fd, "pages") ?? 1, 1), MAX_PAGES);
   const keywords = id
     ? await db()<KeywordRow[]>`SELECT id, term, kind, city, web_query FROM keywords WHERE id = ${id}`
     : await db()<KeywordRow[]>`SELECT id, term, kind, city, web_query FROM keywords WHERE enabled AND kind IN ('web','both') ORDER BY id`;
@@ -216,7 +216,7 @@ export async function runWebSearch(fd: FormData) {
 
   revalidatePath("/", "layout");
   const label = id && keywords[0] ? `"${keywords[0].term}"` : `${keywords.length} terms`;
-  const msg = `Searched ${label} (${totals.requests} Brave request${totals.requests === 1 ? "" : "s"}, ${totals.results} result${totals.results === 1 ? "" : "s"}). Accounts found: ${describe(summary)}.${enrichNote}`;
+  const msg = `Searched ${label} (${totals.requests} search${totals.requests === 1 ? "" : "es"} used, ${totals.results} result${totals.results === 1 ? "" : "s"}). Accounts found: ${describe(summary)}.${enrichNote}`;
   back("/keywords", error ? { err: totals.requests ? `${error} Accounts found before that: ${describe(summary)}.` : error } : { ok: msg });
 }
 

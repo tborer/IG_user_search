@@ -1,7 +1,6 @@
 import Shell, { Flash } from "@/components/Shell";
 import { disconnectInstagram, testConnection } from "../actions";
-import { braveEnabled, braveKeyInfo } from "@/lib/brave";
-import { BRAVE_MONTHLY_CREDIT_QUERIES } from "@/lib/constants";
+import { searchAccount, searchKeyInfo, webSearchEnabled } from "@/lib/search";
 import { connectionStatus, META_SCOPES, metaConfigured, redirectUri } from "@/lib/meta";
 import { navCounts, usageThisMonth } from "@/lib/queries";
 
@@ -9,9 +8,14 @@ export const dynamic = "force-dynamic";
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
   const { ok, err } = await searchParams;
-  const [conn, usage, counts] = await Promise.all([connectionStatus(), usageThisMonth(), navCounts()]);
+  const [conn, usage, counts, account] = await Promise.all([
+    connectionStatus(),
+    usageThisMonth(),
+    navCounts(),
+    webSearchEnabled() ? searchAccount() : null,
+  ]);
   const configured = metaConfigured();
-  const braveKey = braveKeyInfo();
+  const searchKey = searchKeyInfo();
   const days = conn.expiresAt ? Math.round((new Date(conn.expiresAt).getTime() - Date.now()) / 86_400_000) : null;
 
   return (
@@ -58,21 +62,24 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </section>
 
         <section className="panel">
-          <h2>Web search (Brave)</h2>
+          <h2>Web search (Google, through SerpApi)</h2>
           <p>
-            Status: {braveEnabled() ? <span className="pill good">on</span> : <span className="pill warn">off</span>}
+            Status:{" "}
+            {!account ? <span className="pill warn">off</span> : "error" in account ? <span className="pill warn">not working</span> : <span className="pill good">on</span>}
           </p>
-          {braveKey && (
+          {account && "error" in account && <p className="small">{account.error}</p>}
+          {account && !("error" in account) && (
             <p className="small">
-              Key in use: {braveKey.length} characters{braveKey.ending && <>, ending in <code>{braveKey.ending}</code></>}.{" "}
-              {braveKey.problem ?? "If Brave rejects it, compare this with the key in your Brave dashboard."}
+              SerpApi accepts the key. <strong>{account.left}</strong> searches left{account.perMonth ? ` (plan: ${account.perMonth} a month)` : ""}.
             </p>
           )}
-          <p className="small">
-            {usage.brave} Brave requests this month. The $5 monthly credit covers about {BRAVE_MONTHLY_CREDIT_QUERIES}; after that Brave bills $5 per 1,000.
-            Set a spending limit in the Brave dashboard if you want a hard cap.
-          </p>
-          <p className="small muted">To turn web search on or off, add or remove BRAVE_API_KEY in Vercel and redeploy.</p>
+          {searchKey && (
+            <p className="small">
+              Key in use: {searchKey.length} characters{searchKey.ending && <>, ending in <code>{searchKey.ending}</code></>}.
+            </p>
+          )}
+          <p className="small">{usage.web} searches run from this app this month. Every 10 results use one search.</p>
+          <p className="small muted">To turn web search on or off, add or remove SERP_API_KEY in Vercel and redeploy.</p>
 
           <h2 style={{ marginTop: 20 }}>Meta Graph API</h2>
           <p className="small">{usage.graph} calls this month.</p>
