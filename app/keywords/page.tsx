@@ -151,7 +151,7 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
           </table>
         </div>
         <p className="small muted" style={{ marginTop: 12 }}>
-          Each search page is one Brave request. Search finds Instagram profiles whose name or bio matches, so results vary by term.
+          Each search page is one Brave request. Search finds matching Instagram profiles, and posts when the result names who posted. Results vary by term.
           Instagram&apos;s API doesn&apos;t report hashtag post counts; record what you see in the Instagram app.
         </p>
       </section>

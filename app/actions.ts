@@ -162,9 +162,13 @@ export async function deleteKeyword(fd: FormData) {
 
 type KeywordRow = { id: number; term: string; kind: string; city: string | null; web_query: string | null };
 
-async function runOne(k: KeywordRow, pages: number, summary: AddSummary, newIds: number[]) {
+type SearchTotals = { requests: number; results: number };
+
+async function runOne(k: KeywordRow, pages: number, summary: AddSummary, newIds: number[], totals: SearchTotals) {
   const query = buildWebQuery(k);
-  const { profiles, requests } = await searchProfiles(query, pages);
+  const { profiles, requests, results, error } = await searchProfiles(query, pages);
+  totals.requests += requests;
+  totals.results += results;
   for (const p of profiles) {
     const { result, id } = await addLead({
       username: p.username,
@@ -176,8 +180,8 @@ async function runOne(k: KeywordRow, pages: number, summary: AddSummary, newIds:
     tally(summary, result);
     if (result === "added" && id) newIds.push(id);
   }
+  if (error) throw error;
   await db()`UPDATE keywords SET last_run_at = now() WHERE id = ${k.id}`;
-  return requests;
 }
 
 /** Runs one keyword (or every enabled web keyword) through Brave. */
@@ -192,12 +196,12 @@ export async function runWebSearch(fd: FormData) {
 
   const summary = emptySummary();
   const newIds: number[] = [];
-  let requests = 0;
+  const totals: SearchTotals = { requests: 0, results: 0 };
   let error = "";
   try {
     for (const k of keywords) {
       if (k.kind === "hashtag") continue;
-      requests += await runOne(k, pages, summary, newIds);
+      await runOne(k, pages, summary, newIds, totals);
     }
   } catch (err) {
     error = errorText(err);
@@ -212,8 +216,8 @@ export async function runWebSearch(fd: FormData) {
 
   revalidatePath("/", "layout");
   const label = id && keywords[0] ? `"${keywords[0].term}"` : `${keywords.length} terms`;
-  const msg = `Searched ${label} (${requests} Brave request${requests === 1 ? "" : "s"}): ${describe(summary)}.${enrichNote}`;
-  back("/keywords", error ? { err: `${error} Partial results: ${describe(summary)}.` } : { ok: msg });
+  const msg = `Searched ${label} (${totals.requests} Brave request${totals.requests === 1 ? "" : "s"}, ${totals.results} result${totals.results === 1 ? "" : "s"}). Accounts found: ${describe(summary)}.${enrichNote}`;
+  back("/keywords", error ? { err: totals.requests ? `${error} Accounts found before that: ${describe(summary)}.` : error } : { ok: msg });
 }
 
 // ---------- discovery from your own account ----------
