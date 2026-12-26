@@ -1,6 +1,7 @@
 import Shell from "@/components/Shell";
 import Review from "@/components/Review";
 import { db } from "@/lib/db";
+import { leadImageUrl, type LeadImage } from "@/lib/images";
 import type { Lead } from "@/lib/leads";
 import { navCounts } from "@/lib/queries";
 
@@ -8,7 +9,8 @@ export const dynamic = "force-dynamic";
 
 export default async function ReviewPage() {
   const [leads, counts] = await Promise.all([
-    db()<Lead[]>`SELECT * FROM leads WHERE stage = 'new' AND NOT do_not_contact ORDER BY created_at ASC LIMIT 200`,
+    db()<(Lead & LeadImage)[]>`SELECT leads.*, image_at, image_source FROM leads LEFT JOIN lead_images ON lead_id = leads.id
+                WHERE stage = 'new' AND NOT do_not_contact ORDER BY created_at ASC LIMIT 200`,
     navCounts(),
   ]);
   return (
@@ -30,6 +32,8 @@ export default async function ReviewPage() {
           bio: l.bio,
           found_on: l.found_on,
           sources: l.sources,
+          image: leadImageUrl(l),
+          image_source: l.image_source,
         }))}
       />
     </Shell>

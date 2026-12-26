@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import Avatar from "@/components/Avatar";
 import Shell, { Flash } from "@/components/Shell";
 import { deleteLead, enrichLead, updateLead } from "../../actions";
 import { db } from "@/lib/db";
 import { CLOSE_REASONS, STAGES, reasonLabel, stageLabel } from "@/lib/constants";
 import { profileUrl, safeHref } from "@/lib/instagram";
+import { leadImageUrl, type LeadImage } from "@/lib/images";
 import type { Lead } from "@/lib/leads";
 import { connectionStatus } from "@/lib/meta";
 import { navCounts } from "@/lib/queries";
@@ -25,7 +27,7 @@ export default async function LeadPage({
 
   const sql = db();
   const [[lead], history, keywords, counts, conn] = await Promise.all([
-    sql<Lead[]>`SELECT * FROM leads WHERE id = ${id}`,
+    sql<(Lead & LeadImage)[]>`SELECT leads.*, image_at, image_source FROM leads LEFT JOIN lead_images ON lead_id = leads.id WHERE leads.id = ${id}`,
     sql<{ id: number; type: string; text: string; created_at: Date }[]>`
       SELECT id, type, text, created_at FROM activity WHERE lead_id = ${id} ORDER BY created_at DESC, id DESC LIMIT 200`,
     sql<{ term: string; kind: string }[]>`
@@ -42,13 +44,19 @@ export default async function LeadPage({
       <div className="page-head">
         <div>
           <p className="small"><Link href="/leads">← Leads</Link></p>
-          <h1>@{lead.username}</h1>
-          <p className="sub">
-            {lead.display_name ? `${lead.display_name} · ` : ""}
-            {stageLabel(lead.stage)}
-            {lead.close_reason ? ` (${reasonLabel(lead.close_reason)})` : ""}
-            {lead.do_not_contact && <span className="pill bad" style={{ marginLeft: 8 }}>Do not contact</span>}
-          </p>
+          <div className="with-avatar">
+            <Avatar username={lead.username} src={leadImageUrl(lead)} size={88} />
+            <div>
+              <h1>@{lead.username}</h1>
+              <p className="sub">
+                {lead.display_name ? `${lead.display_name} · ` : ""}
+                {stageLabel(lead.stage)}
+                {lead.close_reason ? ` (${reasonLabel(lead.close_reason)})` : ""}
+                {lead.do_not_contact && <span className="pill bad" style={{ marginLeft: 8 }}>Do not contact</span>}
+              </p>
+              {lead.image_source === "google" && <p className="small muted" style={{ margin: 0 }}>Image from Google, so it may not be the current profile photo</p>}
+            </div>
+          </div>
         </div>
         <div className="inline">
           <a className="btn primary" href={profileUrl(lead.username)} target="_blank" rel="noopener noreferrer">Open in Instagram ↗</a>

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { moveStage } from "@/app/actions";
+import Avatar from "@/components/Avatar";
 
 type Item = {
   id: number;
@@ -12,6 +13,8 @@ type Item = {
   bio: string | null;
   found_on: string | null;
   sources: string[];
+  image: string | null;
+  image_source: string | null;
 };
 
 type Decision = "qualify" | "not_a_fit" | "under_18" | "skip";
@@ -90,8 +93,15 @@ export default function Review({ leads, total }: { leads: Item[]; total: number 
       {error && <div className="flash err">{error}</div>}
       <div className="panel">
         <p className="small muted">{Math.max(total, queue.length)} left · {summary}</p>
-        <div className="who">@{current.username}</div>
-        {current.display_name && <p className="muted">{current.display_name}</p>}
+        <div className="review-head">
+          <Avatar key={current.id} username={current.username} src={current.image} size={128} />
+          <div>
+            <div className="who">@{current.username}</div>
+            {current.display_name && <p className="muted">{current.display_name}</p>}
+            {!current.image && <p className="small muted">No public image found</p>}
+            {current.image_source === "google" && <p className="small muted">Image from Google, so it may not be the current profile photo</p>}
+          </div>
+        </div>
         <p className="small">
           Found via {current.sources.join(", ")}
           {current.account_type === "professional" && ` · Business or Creator account, ${current.followers?.toLocaleString() ?? "?"} followers`}

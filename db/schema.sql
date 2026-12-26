@@ -43,6 +43,14 @@ CREATE TABLE IF NOT EXISTS leads (
 CREATE INDEX IF NOT EXISTS leads_stage_idx ON leads (stage);
 CREATE INDEX IF NOT EXISTS leads_created_idx ON leads (created_at DESC);
 
+-- Small copies of public profile images. Kept apart from leads so that lists stay fast.
+CREATE TABLE IF NOT EXISTS lead_images (
+  lead_id      INTEGER PRIMARY KEY REFERENCES leads(id) ON DELETE CASCADE,
+  image_data   BYTEA NOT NULL,                      -- WebP, 320 px at most
+  image_source TEXT NOT NULL CHECK (image_source IN ('meta', 'google')),
+  image_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- Which keyword(s) found each lead, for results per term.
 CREATE TABLE IF NOT EXISTS lead_keywords (
   lead_id    INTEGER NOT NULL REFERENCES leads(id) ON DELETE CASCADE,

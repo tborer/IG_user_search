@@ -194,6 +194,7 @@ export type ProfileData = {
   website?: string;
   followers_count?: number;
   media_count?: number;
+  profile_picture_url?: string;
 };
 
 /**
@@ -203,12 +204,23 @@ export type ProfileData = {
  * rate limit, outage) throws, so it's never mistaken for a personal account.
  */
 export async function businessDiscovery(conn: Connection, username: string): Promise<ProfileData | null> {
-  try {
+  const lookUp = async (fields: string) => {
     const res = await graphGet<{ business_discovery?: ProfileData }>(conn.igUserId, {
-      fields: `business_discovery.username(${username}){username,name,biography,website,followers_count,media_count}`,
+      fields: `business_discovery.username(${username}){${fields}}`,
       access_token: conn.token,
     });
     return res.business_discovery ?? null;
+  };
+  const basic = "username,name,biography,website,followers_count,media_count";
+  try {
+    try {
+      return await lookUp(`${basic},profile_picture_url`);
+    } catch (err) {
+      // Meta's docs don't promise the picture for other accounts. If it refuses
+      // the field (error 100), still get everything else.
+      if (err instanceof MetaError && err.code === 100) return await lookUp(basic);
+      throw err;
+    }
   } catch (err) {
     if (err instanceof MetaError && err.code === 110) return null;
     throw err;

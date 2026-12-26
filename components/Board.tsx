@@ -3,6 +3,7 @@
 import { useOptimistic, useState, useTransition } from "react";
 import Link from "next/link";
 import { moveStage } from "@/app/actions";
+import Avatar from "@/components/Avatar";
 
 type Card = {
   id: number;
@@ -12,6 +13,7 @@ type Card = {
   followers: number | null;
   tags: string[];
   source: string;
+  image: string | null;
 };
 
 type Column = { id: string; label: string; hint: string };
@@ -64,8 +66,13 @@ export default function Board({ columns, cards }: { columns: Column[]; cards: (C
                   draggable
                   onDragStart={(e) => e.dataTransfer.setData("text/plain", String(c.id))}
                 >
-                  <Link href={`/leads/${c.id}`} className="u">@{c.username}</Link>
-                  {c.display_name && <div className="meta">{c.display_name}</div>}
+                  <div className="with-avatar">
+                    <Avatar username={c.username} src={c.image} size={36} />
+                    <div>
+                      <Link href={`/leads/${c.id}`} className="u">@{c.username}</Link>
+                      {c.display_name && <div className="meta">{c.display_name}</div>}
+                    </div>
+                  </div>
                   <div className="meta">
                     {c.source}
                     {c.account_type === "professional" && c.followers !== null ? ` · ${c.followers.toLocaleString()} followers` : ""}
