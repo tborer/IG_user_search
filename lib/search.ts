@@ -1,5 +1,5 @@
 import { recordUsage } from "./db";
-import { displayNameFromTitle, usernameFromResult, type SearchResult } from "./instagram";
+import { displayNameFromTitle, isProfileLink, usernameFromResult, type SearchResult } from "./instagram";
 
 // SerpApi runs Google searches and returns the results as JSON.
 const SEARCH_URL = "https://serpapi.com/search.json";
@@ -78,15 +78,19 @@ export function buildWebQuery(k: { term: string; web_query: string | null; city:
   return `site:instagram.com ${k.term.trim()}${city && !k.term.toLowerCase().includes(city.toLowerCase()) ? ` ${city}` : ""}`;
 }
 
-export type FoundProfile = { username: string; url: string; displayName: string | null };
+export type FoundProfile = { username: string; url: string; displayName: string | null; imageUrl: string | null };
 
 /** Extracts unique usernames from search results, from profile links and from posts that name their author. */
 export function profilesFromResults(results: SearchResult[]): FoundProfile[] {
   const seen = new Map<string, FoundProfile>();
   for (const r of results) {
     const username = usernameFromResult(r);
-    if (!username || seen.has(username)) continue;
-    seen.set(username, { username, url: r.link, displayName: displayNameFromTitle(r.title, username) });
+    if (!username) continue;
+    // A post's image shows the post, so only a profile's own result counts.
+    const imageUrl = isProfileLink(r.link) && typeof r.thumbnail === "string" ? r.thumbnail : null;
+    const known = seen.get(username);
+    if (known) known.imageUrl ??= imageUrl;
+    else seen.set(username, { username, url: r.link, displayName: displayNameFromTitle(r.title, username), imageUrl });
   }
   return [...seen.values()];
 }

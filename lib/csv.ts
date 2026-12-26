@@ -168,7 +168,8 @@ export async function importLeads(leads: CsvLead[]): Promise<AddSummary> {
       for (const l of known.filter((k) => k.do_not_contact)) {
         await sql`WITH marked AS (
                     UPDATE leads SET stage = 'closed', close_reason = ${l.close_reason}, do_not_contact = TRUE, updated_at = now()
-                    WHERE username = ${l.username} AND NOT do_not_contact RETURNING id)
+                    WHERE username = ${l.username} AND NOT do_not_contact RETURNING id),
+                  images AS (DELETE FROM lead_images WHERE lead_id IN (SELECT id FROM marked))
                   INSERT INTO activity (lead_id, type, text) SELECT id, 'stage', 'Marked do not contact by CSV import' FROM marked`;
       }
     }

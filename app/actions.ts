@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { buildWebQuery, MAX_PAGES, searchProfiles, webSearchEnabled } from "@/lib/search";
 import { CLOSE_REASON_IDS, CSV_MAX_BYTES, PERMANENT_REASONS, STAGE_IDS, stageLabel, reasonLabel } from "@/lib/constants";
 import { importLeads, parseLeadCsv } from "@/lib/csv";
+import { saveLeadImage, saveMissingImages } from "@/lib/images";
 import { parseUsernameList } from "@/lib/instagram";
 import { addLead, emptySummary, logActivity, parseTags, tally, type AddSummary } from "@/lib/leads";
 import { businessDiscovery, disconnect, getConnection, MetaError, taggedMedia, type Connection } from "@/lib/meta";
@@ -55,6 +56,7 @@ async function enrichOne(conn: Connection, leadId: number, username: string) {
                 enriched_at = now(), updated_at = now()
               WHERE id = ${leadId}`;
     await logActivity(leadId, "enriched", `Professional account: ${data.followers_count ?? "?"} followers`);
+    await saveLeadImage(leadId, data.profile_picture_url, "meta");
     return true;
   }
   await sql`UPDATE leads SET account_type = 'personal', enriched_at = now(), updated_at = now() WHERE id = ${leadId}`;
@@ -164,7 +166,7 @@ type KeywordRow = { id: number; term: string; kind: string; city: string | null;
 
 type SearchTotals = { requests: number; results: number };
 
-async function runOne(k: KeywordRow, pages: number, summary: AddSummary, newIds: number[], totals: SearchTotals) {
+async function runOne(k: KeywordRow, pages: number, summary: AddSummary, newIds: number[], images: Map<number, string>, totals: SearchTotals) {
   const query = buildWebQuery(k);
   const { profiles, requests, results, error } = await searchProfiles(query, pages);
   totals.requests += requests;
@@ -179,6 +181,7 @@ async function runOne(k: KeywordRow, pages: number, summary: AddSummary, newIds:
     });
     tally(summary, result);
     if (result === "added" && id) newIds.push(id);
+    if (result !== "blocked" && id && p.imageUrl) images.set(id, p.imageUrl);
   }
   if (error) throw error;
   await db()`UPDATE keywords SET last_run_at = now() WHERE id = ${k.id}`;
@@ -196,12 +199,13 @@ export async function runWebSearch(fd: FormData) {
 
   const summary = emptySummary();
   const newIds: number[] = [];
+  const images = new Map<number, string>();
   const totals: SearchTotals = { requests: 0, results: 0 };
   let error = "";
   try {
     for (const k of keywords) {
       if (k.kind === "hashtag") continue;
-      await runOne(k, pages, summary, newIds, totals);
+      await runOne(k, pages, summary, newIds, images, totals);
     }
   } catch (err) {
     error = errorText(err);
@@ -214,9 +218,13 @@ export async function runWebSearch(fd: FormData) {
     enrichNote = ` ${e.professional} professional account${e.professional === 1 ? "" : "s"} enriched.${enrichProblem(e)}`;
   }
 
+  // After Meta's lookups, which bring the better image for the accounts they cover.
+  const savedImages = await saveMissingImages(images);
+  const imageNote = savedImages ? ` ${savedImages} image${savedImages === 1 ? "" : "s"} from Google saved.` : "";
+
   revalidatePath("/", "layout");
   const label = id && keywords[0] ? `"${keywords[0].term}"` : `${keywords.length} terms`;
-  const msg = `Searched ${label} (${totals.requests} search${totals.requests === 1 ? "" : "es"} used, ${totals.results} result${totals.results === 1 ? "" : "s"}). Accounts found: ${describe(summary)}.${enrichNote}`;
+  const msg = `Searched ${label} (${totals.requests} search${totals.requests === 1 ? "" : "es"} used, ${totals.results} result${totals.results === 1 ? "" : "s"}). Accounts found: ${describe(summary)}.${enrichNote}${imageNote}`;
   back("/keywords", error ? { err: totals.requests ? `${error} Accounts found before that: ${describe(summary)}.` : error } : { ok: msg });
 }
 
@@ -296,6 +304,7 @@ export async function moveStage(leadId: number, stage: string, reason?: string |
 
   await sql`UPDATE leads SET stage = ${stage}, close_reason = ${closeReason}, do_not_contact = ${dnc}, updated_at = now()
             WHERE id = ${leadId}`;
+  if (dnc) await sql`DELETE FROM lead_images WHERE lead_id = ${leadId}`;
   await logActivity(
     leadId,
     "stage",

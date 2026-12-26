@@ -7,7 +7,7 @@ It uses only official sources:
 - **Meta Graph API** (through Meta's own login) for posts that tag your account and public data on Business and Creator accounts.
 - **Google, through SerpApi,** for `site:instagram.com` web searches built from your keyword library.
 
-It never asks for your Instagram password, never loads or scrapes instagram.com, and never sends messages, follows or likes. You do all outreach yourself in Instagram.
+It never asks for your Instagram password, never loads or scrapes instagram.com pages, and never sends messages, follows or likes. You do all outreach yourself in Instagram.
 
 ## What's in Phase 1
 
@@ -21,6 +21,12 @@ It never asks for your Instagram password, never loads or scrapes instagram.com,
 | Settings | Connect or disconnect Instagram, test the connection, web search status and searches left. |
 
 Leads closed as "Appears under 18" or "Asked not to be contacted" are hidden permanently and can't be added again.
+
+### Profile images
+
+Review and Leads show a small copy of each account's image, kept in your database because the original links expire. It comes from Meta for Business and Creator accounts, once Instagram is connected. For other accounts it's the picture Google shows next to the profile in search results, when there is one, so it may be missing or not the current profile photo. Running a search again fills in missing images for the accounts it finds.
+
+Images are deleted when a lead is closed as "Appears under 18" or "Asked not to be contacted". CSV exports don't include them.
 
 Hashtag search (Phase 2) needs Meta's App Review for Instagram Public Content Access. The keyword library already stores hashtags for it.
 

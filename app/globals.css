@@ -128,7 +128,15 @@ tr:last-child td { border-bottom: none; }
 .card .meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
 .card .tags { margin-top: 5px; display: flex; gap: 4px; flex-wrap: wrap; }
 
+/* Profile images */
+.avatar { flex-shrink: 0; border-radius: 50%; object-fit: cover; background: var(--accent-soft); color: var(--accent); border: 1px solid var(--line); display: inline-flex; align-items: center; justify-content: center; font-weight: 600; line-height: 1; }
+.with-avatar { display: flex; align-items: center; gap: 10px; }
+.with-avatar > div { min-width: 0; }
+
 /* Review */
+.review-head { display: flex; align-items: center; gap: 18px; margin-bottom: 12px; }
+.review-head > div { min-width: 0; }
+.review-head p { margin: 2px 0 0; }
 .review { max-width: 640px; }
 .review .who { font-size: 24px; font-weight: 700; word-break: break-all; }
 .keys { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }

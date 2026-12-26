@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Avatar from "@/components/Avatar";
 import Board from "@/components/Board";
 import CsvFileInput from "@/components/CsvFileInput";
 import Shell, { Flash } from "@/components/Shell";
@@ -6,6 +7,7 @@ import { addManual, enrichAllPending, importCsv } from "../actions";
 import { db } from "@/lib/db";
 import { STAGES, reasonLabel, stageLabel } from "@/lib/constants";
 import { profileUrl } from "@/lib/instagram";
+import { leadImageUrl, type LeadImage } from "@/lib/images";
 import type { Lead } from "@/lib/leads";
 import { navCounts } from "@/lib/queries";
 
@@ -51,7 +53,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const order = SORTS[p.sort ?? "newest"] ?? SORTS.newest;
 
   const [leads, tagRows, counts, [pending]] = await Promise.all([
-    sql<Lead[]>`SELECT * FROM leads ${where} ORDER BY ${sql.unsafe(order)} LIMIT 2000`,
+    sql<(Lead & LeadImage)[]>`SELECT leads.*, image_at FROM leads LEFT JOIN lead_images ON lead_id = leads.id ${where} ORDER BY ${sql.unsafe(order)} LIMIT 2000`,
     sql<{ tag: string }[]>`SELECT DISTINCT unnest(tags) AS tag FROM leads ORDER BY 1`,
     navCounts(),
     sql<{ n: number }[]>`SELECT count(*)::int AS n FROM leads WHERE enriched_at IS NULL AND NOT do_not_contact`,
@@ -136,6 +138,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
             tags: l.tags,
             source: sourceLabel(l.sources),
             stage: l.stage,
+            image: leadImageUrl(l),
           }))}
         />
       ) : (
@@ -148,8 +151,13 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
               {leads.map((l) => (
                 <tr key={l.id}>
                   <td>
-                    <Link href={`/leads/${l.id}`}><strong>@{l.username}</strong></Link>
-                    {l.display_name && <div className="small muted">{l.display_name}</div>}
+                    <div className="with-avatar">
+                      <Avatar username={l.username} src={leadImageUrl(l)} size={36} />
+                      <div>
+                        <Link href={`/leads/${l.id}`}><strong>@{l.username}</strong></Link>
+                        {l.display_name && <div className="small muted">{l.display_name}</div>}
+                      </div>
+                    </div>
                   </td>
                   <td>
                     <span className="pill">{stageLabel(l.stage)}</span>

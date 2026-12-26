@@ -81,7 +81,13 @@ const AUTHOR_PATTERNS = [
   /^[\d.,]+[KM]? likes?, [\d.,]+[KM]? comments? - [^"“”]*?\(@([a-z0-9._]+)\) on Instagram\b/i,
 ];
 
-export type SearchResult = { link: string; title?: string; snippet?: string; source?: string };
+export type SearchResult = { link: string; title?: string; snippet?: string; source?: string; thumbnail?: string };
+
+/** True for a link to a profile itself, not to a post or reel under it. */
+export function isProfileLink(link: string): boolean {
+  if (!normalizeUsername(link)) return false;
+  return new URL(link).pathname.split("/").filter(Boolean).length === 1;
+}
 
 /**
  * Finds the account behind a search result: from a profile link, or for a post
