@@ -1,6 +1,6 @@
 import Shell, { Flash } from "@/components/Shell";
 import { disconnectInstagram, testConnection } from "../actions";
-import { braveEnabled } from "@/lib/brave";
+import { braveEnabled, braveKeyInfo } from "@/lib/brave";
 import { BRAVE_MONTHLY_CREDIT_QUERIES } from "@/lib/constants";
 import { connectionStatus, META_SCOPES, metaConfigured, redirectUri } from "@/lib/meta";
 import { navCounts, usageThisMonth } from "@/lib/queries";
@@ -11,6 +11,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const { ok, err } = await searchParams;
   const [conn, usage, counts] = await Promise.all([connectionStatus(), usageThisMonth(), navCounts()]);
   const configured = metaConfigured();
+  const braveKey = braveKeyInfo();
   const days = conn.expiresAt ? Math.round((new Date(conn.expiresAt).getTime() - Date.now()) / 86_400_000) : null;
 
   return (
@@ -61,6 +62,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <p>
             Status: {braveEnabled() ? <span className="pill good">on</span> : <span className="pill warn">off</span>}
           </p>
+          {braveKey && (
+            <p className="small">
+              Key in use: {braveKey.length} characters{braveKey.ending && <>, ending in <code>{braveKey.ending}</code></>}.{" "}
+              {braveKey.problem ?? "If Brave rejects it, compare this with the key in your Brave dashboard."}
+            </p>
+          )}
           <p className="small">
             {usage.brave} Brave requests this month. The $5 monthly credit covers about {BRAVE_MONTHLY_CREDIT_QUERIES}; after that Brave bills $5 per 1,000.
             Set a spending limit in the Brave dashboard if you want a hard cap.
