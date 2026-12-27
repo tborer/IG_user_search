@@ -1,5 +1,5 @@
 import { recordUsage } from "./db";
-import { displayNameFromTitle, isProfileLink, usernameFromResult, type SearchResult } from "./instagram";
+import { displayNameFromTitle, isProfileLink, plainText, usernameFromResult, type SearchResult } from "./instagram";
 
 // SerpApi runs Google searches and returns the results as JSON.
 const SEARCH_URL = "https://serpapi.com/search.json";
@@ -85,7 +85,20 @@ export function nextPage(k: { term: string; web_query: string | null; city: stri
   return k.next_page_query === buildWebQuery(k) ? k.next_page : 0;
 }
 
-export type FoundProfile = { username: string; url: string; displayName: string | null; imageUrl: string | null };
+/** Builds the query for a person's or business's name. Characters Google treats as search operators are dropped. */
+export function buildNameQuery(name: string, city: string) {
+  const clean = (s: string) => s.replace(/["“”:()|*]/g, " ").replace(/(^|\s)[-+@#]+/g, "$1").replace(/\s+/g, " ").trim();
+  return ["site:instagram.com", clean(name), clean(city)].filter(Boolean).join(" ");
+}
+
+export type FoundProfile = {
+  username: string;
+  url: string;
+  displayName: string | null;
+  /** The account's name as Google shows it, for matching a name search. */
+  nameText: string;
+  imageUrl: string | null;
+};
 
 /** Extracts unique usernames from search results, from profile links and from posts that name their author. */
 export function profilesFromResults(results: SearchResult[]): FoundProfile[] {
@@ -94,10 +107,17 @@ export function profilesFromResults(results: SearchResult[]): FoundProfile[] {
     const username = usernameFromResult(r);
     if (!username) continue;
     // A post's image shows the post, so only a profile's own result counts.
-    const imageUrl = isProfileLink(r.link) && typeof r.thumbnail === "string" ? r.thumbnail : null;
+    const isProfile = isProfileLink(r.link);
+    const imageUrl = isProfile && typeof r.thumbnail === "string" ? r.thumbnail : null;
+    const displayName = displayNameFromTitle(r.title, username);
+    // A post's title also holds its caption, which can name someone else.
+    const nameText = displayName ?? (isProfile ? plainText(r.title) : "");
     const known = seen.get(username);
-    if (known) known.imageUrl ??= imageUrl;
-    else seen.set(username, { username, url: r.link, displayName: displayNameFromTitle(r.title, username), imageUrl });
+    if (known) {
+      known.imageUrl ??= imageUrl;
+      known.displayName ??= displayName;
+      known.nameText += ` ${nameText}`;
+    } else seen.set(username, { username, url: r.link, displayName, nameText, imageUrl });
   }
   return [...seen.values()];
 }

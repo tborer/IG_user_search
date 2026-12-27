@@ -1,5 +1,5 @@
 import Shell, { Flash } from "@/components/Shell";
-import { addKeywords, deleteKeyword, runWebSearch, toggleKeyword, updateKeyword } from "../actions";
+import { addKeywords, deleteKeyword, runNameSearch, runWebSearch, toggleKeyword, updateKeyword } from "../actions";
 import { buildWebQuery, nextPage, PER_PAGE, webSearchEnabled } from "@/lib/search";
 import { keywordStats, navCounts } from "@/lib/queries";
 
@@ -34,6 +34,37 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
         </form>
       </div>
       <Flash ok={ok} err={err} info={web ? undefined : "Web search is off. Add SERP_API_KEY in your Vercel environment variables to turn it on."} />
+
+      <section className="panel">
+        <h2>Search by name</h2>
+        <form action={runNameSearch}>
+          <div className="row">
+            <div className="field" style={{ flex: "2 1 220px" }}>
+              <label htmlFor="name">Person or business</label>
+              <input id="name" name="name" type="text" maxLength={100} required />
+            </div>
+            <div className="field">
+              <label htmlFor="name-city">City (leave blank for anywhere)</label>
+              <input id="name-city" name="city" type="text" defaultValue={city} />
+            </div>
+            <div className="field" style={{ flex: "0 0 auto" }}>
+              <label htmlFor="name-pages">Results to read</label>
+              <select id="name-pages" name="pages" defaultValue="1">
+                <option value="1">10 results</option>
+                <option value="2">20 results</option>
+                <option value="3">30 results</option>
+                <option value="5">50 results</option>
+              </select>
+            </div>
+            <div className="field" style={{ flex: "0 0 auto" }}>
+              <button className="primary" type="submit" disabled={!web}>Search</button>
+            </div>
+          </div>
+        </form>
+        <p className="small muted" style={{ margin: 0 }}>
+          New accounts whose name or username matches go to Review. Google doesn&apos;t list every account, so some won&apos;t turn up. Every 10 results use one search from your SerpApi plan.
+        </p>
+      </section>
 
       <section className="panel">
         <h2>Add terms</h2>
