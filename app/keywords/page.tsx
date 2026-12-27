@@ -62,7 +62,7 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
           </div>
         </form>
         <p className="small muted" style={{ margin: 0 }}>
-          New accounts whose name or username matches go to Review. Google doesn&apos;t list every account, so some won&apos;t turn up. Every 10 results use one search from your SerpApi plan.
+          Every new account Google finds for the name goes to Review, including some with a different name, such as people who mention it in a post. Google doesn&apos;t list every account, so some won&apos;t turn up. Every 10 results use one search from your SerpApi plan.
         </p>
       </section>
 

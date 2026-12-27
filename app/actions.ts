@@ -4,11 +4,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { buildNameQuery, buildWebQuery, MAX_PAGES, nextPage, searchProfiles, webSearchEnabled, type FoundProfile } from "@/lib/search";
+import { buildNameQuery, buildWebQuery, MAX_PAGES, nextPage, searchProfiles, webSearchEnabled, type FoundProfile, type SearchOutcome } from "@/lib/search";
 import { CLOSE_REASON_IDS, CSV_MAX_BYTES, PERMANENT_REASONS, STAGE_IDS, stageLabel, reasonLabel } from "@/lib/constants";
 import { importLeads, parseLeadCsv } from "@/lib/csv";
 import { saveLeadImage, saveMissingImages } from "@/lib/images";
-import { matchesName, parseUsernameList } from "@/lib/instagram";
+import { parseUsernameList } from "@/lib/instagram";
 import { addLead, emptySummary, logActivity, parseTags, tally, type AddSummary } from "@/lib/leads";
 import { businessDiscovery, disconnect, getConnection, MetaError, taggedMedia, type Connection } from "@/lib/meta";
 
@@ -202,6 +202,15 @@ function searchesUsed({ requests, results }: { requests: number; results: number
   return `${requests} search${requests === 1 ? "" : "es"} used, ${results} result${results === 1 ? "" : "s"}`;
 }
 
+/** Explains why there are fewer accounts than results. */
+function leftoverNote({ results, unnamed, profiles }: SearchOutcome) {
+  const repeats = results - unnamed - profiles.length;
+  const parts = [];
+  if (repeats) parts.push(`${repeats} showed an account already counted`);
+  if (unnamed) parts.push(`${unnamed} didn't say which account posted`);
+  return parts.length ? ` Of the ${results} results, ${parts.join(" and ")}.` : "";
+}
+
 async function runOne(k: KeywordRow, pages: number, fromTop: boolean, found: Found, totals: SearchTotals) {
   const query = buildWebQuery(k);
   const outcome = await searchProfiles(query, pages, fromTop ? 0 : nextPage(k));
@@ -255,7 +264,7 @@ export async function runWebSearch(fd: FormData) {
   back("/keywords", error ? { err: totals.requests ? `${error} Accounts found before that: ${describe(found.summary)}.` : error } : { ok: msg });
 }
 
-/** Searches for a person or business by name and adds the accounts that match it. */
+/** Searches for a person or business by name and adds every account in the results. */
 export async function runNameSearch(fd: FormData) {
   await requireAuth();
   if (!webSearchEnabled()) back("/keywords", { err: "Web search is off. Add SERP_API_KEY in Vercel to turn it on." });
@@ -267,18 +276,13 @@ export async function runNameSearch(fd: FormData) {
   let params: Record<string, string>;
   try {
     const outcome = await searchProfiles(buildNameQuery(name, str(fd, "city").slice(0, 100)), pages);
-    const matching = outcome.profiles.filter((p) => matchesName(name, p.username, p.nameText));
-    const others = outcome.profiles.filter((p) => !matching.includes(p)).map((p) => `@${p.username}`);
     // CSV exports separate sources with semicolons.
-    await addFound(matching, `name: ${name.replace(/;/g, ",")}`, found);
+    await addFound(outcome.profiles, `name: ${name.replace(/;/g, ",")}`, found);
     const note = await completeFound(found);
-    const otherNote = others.length
-      ? ` Not added because the name didn't match: ${others.slice(0, 10).join(", ")}${others.length > 10 ? ` and ${others.length - 10} more` : ""}.`
-      : "";
-    const matches = matching.length ? `Accounts matching the name: ${describe(found.summary)}.` : "No matching accounts found.";
+    const accounts = `Accounts found: ${describe(found.summary)}.`;
     params = outcome.error
-      ? { err: outcome.requests ? `${outcome.error.message} Before that: ${matches}` : outcome.error.message }
-      : { ok: `Searched for "${name}" (${searchesUsed(outcome)}). ${matches}${otherNote}${note}` };
+      ? { err: outcome.requests ? `${outcome.error.message} Before that: ${accounts}` : outcome.error.message }
+      : { ok: `Searched for "${name}" (${searchesUsed(outcome)}). ${accounts}${leftoverNote(outcome)}${note}` };
   } catch (err) {
     params = { err: errorText(err) };
   }

@@ -80,7 +80,7 @@ Google returns 10 results per page, and each page uses one search. "Run all enab
 
 Searching a term again continues where its last search stopped. Tick **Start from the top** to go back to Google's first results. A term also starts from the top after Google's last result, or when its query changes. Accounts you've already reviewed never return to Review.
 
-**Search by name** adds accounts whose name or username contains every word you typed, and lists the other accounts it saw without adding them. It's a one-off search, so it always reads from the top.
+**Search by name** adds every account Google finds for the name, including some with a different name, such as people who mention it in a post. It's a one-off search, so it always reads from the top.
 
 Since December 2026, Google may refuse results past the first 30. When it does, the app treats that as the end of the term's results.
 
