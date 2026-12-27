@@ -27,7 +27,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         count(*) FILTER (WHERE do_not_contact)::int AS dnc
       FROM leads`,
     sql<{ source: string; found: number; replied: number }[]>`
-      SELECT CASE WHEN s LIKE 'web:%' THEN 'Web search' WHEN s = 'tagged you' THEN 'Tagged your account'
+      SELECT CASE WHEN s LIKE 'web:%' THEN 'Web search' WHEN s LIKE 'name:%' THEN 'Name search' WHEN s = 'tagged you' THEN 'Tagged your account'
                   WHEN s = 'manual' THEN 'Added by hand' WHEN s = 'csv import' THEN 'CSV import' ELSE s END AS source,
              count(DISTINCT l.id)::int AS found,
              count(DISTINCT l.id) FILTER (WHERE l.stage IN ('replied','won'))::int AS replied

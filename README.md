@@ -17,7 +17,7 @@ It never asks for your Instagram password, never loads or scrapes instagram.com 
 | Review | Goes through New leads one at a time. Keys: **Q** qualified, **X** not a fit, **U** appears under 18, **S** skip, **O** open profile. |
 | Leads | Board (drag between stages) and table (filter, sort). Add usernames by hand, import CSV, export CSV (re-importing an export restores your leads, but not their history), check profile data. |
 | Lead page | Stage, close reason, tags, notes, profile data, full history. |
-| Keywords | The keyword library: add terms, record post counts, run web searches per term or all at once, see found/qualified/replied per term. |
+| Keywords | The keyword library: add terms, record post counts, run web searches per term or all at once, see found/qualified/replied per term. Also searches for a person or business by name. |
 | Settings | Connect or disconnect Instagram, test the connection, web search status and searches left. |
 
 Leads closed as "Appears under 18" or "Asked not to be contacted" are hidden permanently and can't be added again.
@@ -77,6 +77,12 @@ To do it yourself instead, copy `DATABASE_URL` from Vercel into `.env.local` and
 3. Open Settings in the app. It checks the key and shows how many searches are left, without using one.
 
 Google returns 10 results per page, and each page uses one search. "Run all enabled web terms" uses one search per enabled term.
+
+Searching a term again continues where its last search stopped. Tick **Start from the top** to go back to Google's first results. A term also starts from the top after Google's last result, or when its query changes. Accounts you've already reviewed never return to Review.
+
+**Search by name** adds accounts whose name or username contains every word you typed, and lists the other accounts it saw without adding them. It's a one-off search, so it always reads from the top.
+
+Since December 2026, Google may refuse results past the first 30. When it does, the app treats that as the end of the term's results.
 
 ## Local development
 

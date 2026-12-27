@@ -18,6 +18,8 @@ export type KeywordStats = {
   origin: string;
   notes: string;
   last_run_at: Date | null;
+  next_page: number;
+  next_page_query: string | null;
   found: number;
   qualified: number;
   replied: number;
@@ -27,7 +29,7 @@ export type KeywordStats = {
 export async function keywordStats(): Promise<KeywordStats[]> {
   return db()<KeywordStats[]>`
     SELECT k.id, k.term, k.kind, k.city, k.web_query, k.enabled, k.post_count, k.post_count_checked,
-           k.origin, k.notes, k.last_run_at,
+           k.origin, k.notes, k.last_run_at, k.next_page, k.next_page_query,
            count(l.id)::int AS found,
            count(l.id) FILTER (WHERE l.stage IN ('qualified','contacted','follow_up','replied','won'))::int AS qualified,
            count(l.id) FILTER (WHERE l.stage IN ('replied','won'))::int AS replied

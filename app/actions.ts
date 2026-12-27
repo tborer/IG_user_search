@@ -4,11 +4,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { buildWebQuery, MAX_PAGES, searchProfiles, webSearchEnabled } from "@/lib/search";
+import { buildNameQuery, buildWebQuery, MAX_PAGES, nextPage, searchProfiles, webSearchEnabled, type FoundProfile } from "@/lib/search";
 import { CLOSE_REASON_IDS, CSV_MAX_BYTES, PERMANENT_REASONS, STAGE_IDS, stageLabel, reasonLabel } from "@/lib/constants";
 import { importLeads, parseLeadCsv } from "@/lib/csv";
 import { saveLeadImage, saveMissingImages } from "@/lib/images";
-import { parseUsernameList } from "@/lib/instagram";
+import { matchesName, parseUsernameList } from "@/lib/instagram";
 import { addLead, emptySummary, logActivity, parseTags, tally, type AddSummary } from "@/lib/leads";
 import { businessDiscovery, disconnect, getConnection, MetaError, taggedMedia, type Connection } from "@/lib/meta";
 
@@ -162,70 +162,128 @@ export async function deleteKeyword(fd: FormData) {
   back("/keywords", { ok: "Term removed. Leads it found stay in your list." });
 }
 
-type KeywordRow = { id: number; term: string; kind: string; city: string | null; web_query: string | null };
+type KeywordRow = {
+  id: number;
+  term: string;
+  kind: string;
+  city: string | null;
+  web_query: string | null;
+  next_page: number;
+  next_page_query: string | null;
+};
 
-type SearchTotals = { requests: number; results: number };
+type SearchTotals = { requests: number; results: number; ended: number };
 
-async function runOne(k: KeywordRow, pages: number, summary: AddSummary, newIds: number[], images: Map<number, string>, totals: SearchTotals) {
-  const query = buildWebQuery(k);
-  const { profiles, requests, results, error } = await searchProfiles(query, pages);
-  totals.requests += requests;
-  totals.results += results;
+type Found = { summary: AddSummary; newIds: number[]; images: Map<number, string> };
+
+async function addFound(profiles: FoundProfile[], source: string, found: Found, keywordId?: number) {
   for (const p of profiles) {
-    const { result, id } = await addLead({
-      username: p.username,
-      source: `web: ${k.term}`,
-      foundOn: p.url,
-      displayName: p.displayName,
-      keywordId: k.id,
-    });
-    tally(summary, result);
-    if (result === "added" && id) newIds.push(id);
-    if (result !== "blocked" && id && p.imageUrl) images.set(id, p.imageUrl);
+    const { result, id } = await addLead({ username: p.username, source, foundOn: p.url, displayName: p.displayName, keywordId });
+    tally(found.summary, result);
+    if (result === "added" && id) found.newIds.push(id);
+    if (result !== "blocked" && id && p.imageUrl) found.images.set(id, p.imageUrl);
   }
-  if (error) throw error;
-  await db()`UPDATE keywords SET last_run_at = now() WHERE id = ${k.id}`;
 }
 
-/** Runs one keyword (or every enabled web keyword) through Google. */
+/** Looks up new accounts with Meta, then saves images. Returns what to tell the user about it. */
+async function completeFound({ newIds, images }: Found) {
+  let note = "";
+  const conn = await tryConnection();
+  if (conn && newIds.length) {
+    const e = await enrichPending(newIds, conn);
+    note = ` ${e.professional} professional account${e.professional === 1 ? "" : "s"} enriched.${enrichProblem(e)}`;
+  }
+  // After Meta's lookups, which bring the better image for the accounts they cover.
+  const saved = await saveMissingImages(images);
+  return saved ? `${note} ${saved} image${saved === 1 ? "" : "s"} from Google saved.` : note;
+}
+
+function searchesUsed({ requests, results }: { requests: number; results: number }) {
+  return `${requests} search${requests === 1 ? "" : "es"} used, ${results} result${results === 1 ? "" : "s"}`;
+}
+
+async function runOne(k: KeywordRow, pages: number, fromTop: boolean, found: Found, totals: SearchTotals) {
+  const query = buildWebQuery(k);
+  const outcome = await searchProfiles(query, pages, fromTop ? 0 : nextPage(k));
+  totals.requests += outcome.requests;
+  totals.results += outcome.results;
+  if (outcome.ended) totals.ended++;
+  await addFound(outcome.profiles, `web: ${k.term}`, found, k.id);
+  // Saved after the accounts, so a failure in between repeats a page instead of skipping it.
+  if (outcome.requests || outcome.ended) {
+    await db()`UPDATE keywords SET last_run_at = now(), next_page = ${outcome.nextPage}, next_page_query = ${query} WHERE id = ${k.id}`;
+  }
+  if (outcome.error) throw outcome.error;
+}
+
+/**
+ * Runs one keyword (or every enabled web keyword) through Google. Each run
+ * continues where the term's last one stopped, unless "from_top" is set.
+ */
 export async function runWebSearch(fd: FormData) {
   await requireAuth();
   if (!webSearchEnabled()) back("/keywords", { err: "Web search is off. Add SERP_API_KEY in Vercel to turn it on." });
   const id = int(fd, "id");
   const pages = Math.min(Math.max(int(fd, "pages") ?? 1, 1), MAX_PAGES);
+  const fromTop = str(fd, "from_top") === "1";
   const keywords = id
-    ? await db()<KeywordRow[]>`SELECT id, term, kind, city, web_query FROM keywords WHERE id = ${id}`
-    : await db()<KeywordRow[]>`SELECT id, term, kind, city, web_query FROM keywords WHERE enabled AND kind IN ('web','both') ORDER BY id`;
+    ? await db()<KeywordRow[]>`SELECT id, term, kind, city, web_query, next_page, next_page_query FROM keywords WHERE id = ${id}`
+    : await db()<KeywordRow[]>`SELECT id, term, kind, city, web_query, next_page, next_page_query FROM keywords
+                               WHERE enabled AND kind IN ('web','both') ORDER BY id`;
 
-  const summary = emptySummary();
-  const newIds: number[] = [];
-  const images = new Map<number, string>();
-  const totals: SearchTotals = { requests: 0, results: 0 };
+  const found: Found = { summary: emptySummary(), newIds: [], images: new Map() };
+  const totals: SearchTotals = { requests: 0, results: 0, ended: 0 };
   let error = "";
   try {
     for (const k of keywords) {
       if (k.kind === "hashtag") continue;
-      await runOne(k, pages, summary, newIds, images, totals);
+      await runOne(k, pages, fromTop, found, totals);
     }
   } catch (err) {
     error = errorText(err);
   }
-
-  let enrichNote = "";
-  const conn = await tryConnection();
-  if (conn && newIds.length) {
-    const e = await enrichPending(newIds, conn);
-    enrichNote = ` ${e.professional} professional account${e.professional === 1 ? "" : "s"} enriched.${enrichProblem(e)}`;
-  }
-
-  // After Meta's lookups, which bring the better image for the accounts they cover.
-  const savedImages = await saveMissingImages(images);
-  const imageNote = savedImages ? ` ${savedImages} image${savedImages === 1 ? "" : "s"} from Google saved.` : "";
+  const note = await completeFound(found);
 
   revalidatePath("/", "layout");
   const label = id && keywords[0] ? `"${keywords[0].term}"` : `${keywords.length} terms`;
-  const msg = `Searched ${label} (${totals.requests} search${totals.requests === 1 ? "" : "es"} used, ${totals.results} result${totals.results === 1 ? "" : "s"}). Accounts found: ${describe(summary)}.${enrichNote}${imageNote}`;
-  back("/keywords", error ? { err: totals.requests ? `${error} Accounts found before that: ${describe(summary)}.` : error } : { ok: msg });
+  const endNote = !totals.ended
+    ? ""
+    : id
+      ? " Google has no more results for this term, so its next search starts from the top."
+      : ` Google has no more results for ${totals.ended} of them, so their next search starts from the top.`;
+  const msg = `Searched ${label} (${searchesUsed(totals)}). Accounts found: ${describe(found.summary)}.${endNote}${note}`;
+  back("/keywords", error ? { err: totals.requests ? `${error} Accounts found before that: ${describe(found.summary)}.` : error } : { ok: msg });
+}
+
+/** Searches for a person or business by name and adds the accounts that match it. */
+export async function runNameSearch(fd: FormData) {
+  await requireAuth();
+  if (!webSearchEnabled()) back("/keywords", { err: "Web search is off. Add SERP_API_KEY in Vercel to turn it on." });
+  const name = str(fd, "name").replace(/\s+/g, " ").slice(0, 100);
+  if (!/[\p{L}\p{N}]/u.test(name)) back("/keywords", { err: "Enter a name to search for." });
+  const pages = Math.min(Math.max(int(fd, "pages") ?? 1, 1), MAX_PAGES);
+
+  const found: Found = { summary: emptySummary(), newIds: [], images: new Map() };
+  let params: Record<string, string>;
+  try {
+    const outcome = await searchProfiles(buildNameQuery(name, str(fd, "city").slice(0, 100)), pages);
+    const matching = outcome.profiles.filter((p) => matchesName(name, p.username, p.nameText));
+    const others = outcome.profiles.filter((p) => !matching.includes(p)).map((p) => `@${p.username}`);
+    // CSV exports separate sources with semicolons.
+    await addFound(matching, `name: ${name.replace(/;/g, ",")}`, found);
+    const note = await completeFound(found);
+    const otherNote = others.length
+      ? ` Not added because the name didn't match: ${others.slice(0, 10).join(", ")}${others.length > 10 ? ` and ${others.length - 10} more` : ""}.`
+      : "";
+    const matches = matching.length ? `Accounts matching the name: ${describe(found.summary)}.` : "No matching accounts found.";
+    params = outcome.error
+      ? { err: outcome.requests ? `${outcome.error.message} Before that: ${matches}` : outcome.error.message }
+      : { ok: `Searched for "${name}" (${searchesUsed(outcome)}). ${matches}${otherNote}${note}` };
+  } catch (err) {
+    params = { err: errorText(err) };
+  }
+  revalidatePath("/", "layout");
+  back("/keywords", params);
 }
 
 // ---------- discovery from your own account ----------

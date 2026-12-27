@@ -93,6 +93,11 @@ CREATE TABLE IF NOT EXISTS usage (
 -- Web searches moved from Brave to SerpApi in December 2026.
 ALTER TABLE usage ADD COLUMN IF NOT EXISTS web_searches INTEGER NOT NULL DEFAULT 0;
 
+-- Where the next web search of a term continues. The position only counts for the
+-- query it was reached with, so a changed query starts from the top.
+ALTER TABLE keywords ADD COLUMN IF NOT EXISTS next_page INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE keywords ADD COLUMN IF NOT EXISTS next_page_query TEXT;
+
 -- Hashtags searched through the Graph API (Phase 2): 30 unique per rolling 7 days.
 CREATE TABLE IF NOT EXISTS hashtag_usage (
   hashtag       TEXT PRIMARY KEY,
