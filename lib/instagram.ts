@@ -54,7 +54,7 @@ export function profileUrl(username: string) {
 }
 
 /** Search result text without tags or HTML entities. */
-export function plainText(html: string | undefined): string {
+function plainText(html: string | undefined): string {
   const named: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
   return (html ?? "")
     .replace(/<[^>]+>/g, "")
@@ -113,28 +113,6 @@ export function displayNameFromTitle(title: string | undefined, username: string
   const m = plainText(title).match(/^(.*?)\s*\(@([a-z0-9._]+)\)/i);
   if (m && m[2].toLowerCase() === username && m[1].trim()) return m[1].trim().slice(0, 120);
   return null;
-}
-
-/** Lowercase letters and digits only, without accents, so "Joe's Café" and "joes_cafe" compare equal. */
-function nameParts(text: string): string[] {
-  return text
-    .normalize("NFKD")
-    .replace(/[\p{M}'’.]/gu, "")
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter(Boolean);
-}
-
-/**
- * True when every word of a name appears in an account's name or username, in
- * any order. Words must start a word of the account's name, or be anywhere in
- * the username, since usernames run words together.
- */
-export function matchesName(name: string, username: string, accountName: string): boolean {
-  const wanted = nameParts(name).filter((w) => w !== "and");
-  const words = nameParts(accountName);
-  const handle = nameParts(username).join("");
-  return wanted.length > 0 && wanted.every((w) => handle.includes(w) || words.some((x) => x.startsWith(w)));
 }
 
 /** Splits free text (lines, commas, spaces) into unique valid usernames. */

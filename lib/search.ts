@@ -1,5 +1,5 @@
 import { recordUsage } from "./db";
-import { displayNameFromTitle, isProfileLink, plainText, usernameFromResult, type SearchResult } from "./instagram";
+import { displayNameFromTitle, isProfileLink, usernameFromResult, type SearchResult } from "./instagram";
 
 // SerpApi runs Google searches and returns the results as JSON.
 const SEARCH_URL = "https://serpapi.com/search.json";
@@ -91,14 +91,7 @@ export function buildNameQuery(name: string, city: string) {
   return ["site:instagram.com", clean(name), clean(city)].filter(Boolean).join(" ");
 }
 
-export type FoundProfile = {
-  username: string;
-  url: string;
-  displayName: string | null;
-  /** The account's name as Google shows it, for matching a name search. */
-  nameText: string;
-  imageUrl: string | null;
-};
+export type FoundProfile = { username: string; url: string; displayName: string | null; imageUrl: string | null };
 
 /** Extracts unique usernames from search results, from profile links and from posts that name their author. */
 export function profilesFromResults(results: SearchResult[]): FoundProfile[] {
@@ -107,17 +100,13 @@ export function profilesFromResults(results: SearchResult[]): FoundProfile[] {
     const username = usernameFromResult(r);
     if (!username) continue;
     // A post's image shows the post, so only a profile's own result counts.
-    const isProfile = isProfileLink(r.link);
-    const imageUrl = isProfile && typeof r.thumbnail === "string" ? r.thumbnail : null;
+    const imageUrl = isProfileLink(r.link) && typeof r.thumbnail === "string" ? r.thumbnail : null;
     const displayName = displayNameFromTitle(r.title, username);
-    // A post's title also holds its caption, which can name someone else.
-    const nameText = displayName ?? (isProfile ? plainText(r.title) : "");
     const known = seen.get(username);
     if (known) {
       known.imageUrl ??= imageUrl;
       known.displayName ??= displayName;
-      known.nameText += ` ${nameText}`;
-    } else seen.set(username, { username, url: r.link, displayName, nameText, imageUrl });
+    } else seen.set(username, { username, url: r.link, displayName, imageUrl });
   }
   return [...seen.values()];
 }
@@ -163,6 +152,8 @@ export type SearchOutcome = {
   profiles: FoundProfile[];
   requests: number;
   results: number;
+  /** Results that don't say which account they belong to. */
+  unnamed: number;
   /** Where to continue, or 0 once Google has no more results. */
   nextPage: number;
   ended: boolean;
@@ -200,5 +191,6 @@ export async function searchProfiles(query: string, pages = 1, startPage = 0): P
       break;
     }
   }
-  return { profiles: profilesFromResults(all), requests, results: all.length, nextPage: ended ? 0 : page, ended, error };
+  const unnamed = all.filter((r) => !usernameFromResult(r)).length;
+  return { profiles: profilesFromResults(all), requests, results: all.length, unnamed, nextPage: ended ? 0 : page, ended, error };
 }
