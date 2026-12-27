@@ -78,6 +78,10 @@ To do it yourself instead, copy `DATABASE_URL` from Vercel into `.env.local` and
 
 Google returns 10 results per page, and each page uses one search. "Run all enabled web terms" uses one search per enabled term.
 
+Searching a term again continues where its last search stopped. Tick **Start from the top** to go back to Google's first results. A term also starts from the top after Google's last result, or when its query changes. Accounts you've already reviewed never return to Review.
+
+Since December 2026, Google may refuse results past the first 30. When it does, the app treats that as the end of the term's results.
+
 ## Local development
 
 ```

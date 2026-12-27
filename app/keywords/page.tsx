@@ -1,6 +1,6 @@
 import Shell, { Flash } from "@/components/Shell";
 import { addKeywords, deleteKeyword, runWebSearch, toggleKeyword, updateKeyword } from "../actions";
-import { buildWebQuery, webSearchEnabled } from "@/lib/search";
+import { buildWebQuery, nextPage, PER_PAGE, webSearchEnabled } from "@/lib/search";
 import { keywordStats, navCounts } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +13,9 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
   const { ok, err } = await searchParams;
   const [keywords, counts] = await Promise.all([keywordStats(), navCounts()]);
   const web = webSearchEnabled();
-  const enabledWeb = keywords.filter((k) => k.enabled && k.kind !== "hashtag").length;
+  const enabledWebTerms = keywords.filter((k) => k.enabled && k.kind !== "hashtag");
+  const enabledWeb = enabledWebTerms.length;
+  const anyStarted = enabledWebTerms.some((k) => nextPage(k) > 0);
   const city = process.env.DEFAULT_CITY || "";
 
   return (
@@ -23,8 +25,9 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
           <h1>Keyword library</h1>
           <p className="sub">{keywords.length} terms. Add to it any time; results per term show which ones are worth running.</p>
         </div>
-        <form action={runWebSearch}>
+        <form action={runWebSearch} className="inline">
           <input type="hidden" name="pages" value="1" />
+          {anyStarted && <label className="check"><input type="checkbox" name="from_top" value="1" /> Start from the top</label>}
           <button className="primary" type="submit" disabled={!web || !enabledWeb}>
             Run all {enabledWeb} enabled web terms
           </button>
@@ -122,7 +125,7 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
                   <td>
                     <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start" }}>
                       {k.kind !== "hashtag" && (
-                        <form action={runWebSearch} className="inline">
+                        <form action={runWebSearch} className="inline" style={{ flexWrap: "wrap" }}>
                           <input type="hidden" name="id" value={k.id} />
                           <select name="pages" defaultValue="1" aria-label="Result pages" style={{ width: "auto", padding: "3px 6px" }}>
                             <option value="1">10 results</option>
@@ -131,6 +134,12 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
                             <option value="5">50 results</option>
                           </select>
                           <button type="submit" className="small" disabled={!web}>Search</button>
+                          {nextPage(k) > 0 && (
+                            <span className="small muted" style={{ flexBasis: "100%" }}>
+                              Continues at result {nextPage(k) * PER_PAGE + 1}
+                              <label className="check"><input type="checkbox" name="from_top" value="1" /> Start from the top</label>
+                            </span>
+                          )}
                         </form>
                       )}
                       {k.kind !== "web" && <span className="small muted">Hashtag search: Phase 2</span>}
@@ -152,6 +161,10 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Pro
           </table>
         </div>
         <p className="small muted" style={{ marginTop: 12 }}>
+          Searching a term again continues where its last search stopped, so it brings in accounts you haven&apos;t seen. Accounts you&apos;ve already reviewed, including &quot;Not a fit&quot;, don&apos;t come back to Review.
+          After Google&apos;s last result, or when you change a term&apos;s web query or city, it starts from the top.
+        </p>
+        <p className="small muted">
           Every 10 results use one search from your SerpApi plan, and &quot;Run all&quot; uses one per term. Search finds matching Instagram profiles, and posts when the result names who posted. Results vary by term.
           Instagram&apos;s API doesn&apos;t report hashtag post counts; record what you see in the Instagram app.
         </p>
